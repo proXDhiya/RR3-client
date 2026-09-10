@@ -5,9 +5,10 @@
 1. Answer the question that was asked. A question is not a work order.
 2. Never ask what you can read. Facts are yours to find, decisions are the user's.
 3. Touch only what the task requires. Every changed line traces to the request.
-4. Never commit, push, branch or run a destructive command unasked.
+4. Commit each finished task. Never push, branch or run a destructive command unasked.
 5. Never push your own approach over one the user has stated.
 6. No em dash and no `;` in replies or documentation. Code is exempt.
+7. English everywhere: code, comments, documentation, UI text, logs, commits.
 
 ---
 
