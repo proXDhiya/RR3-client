@@ -19,17 +19,27 @@
 | `In review` | built and checked, waiting for the owner |
 | `Done` | accepted and committed |
 
-## Checks of a task
+## The loop of a task
 
-Run each skill on the task's change, in this order. A failure sends the task back to `In progress`.
+Every task, in both repositories, goes through this loop. Nothing is committed before the end.
 
-1. `testing`: every scenario of the task has a passing test, the whole suite passes.
-2. `architecture`: the layer and module rules hold.
-3. `domain-driven-design`: the domain model follows the rules.
-4. `design-patterns`: the patterns used are the agreed ones.
-5. `code-quality`: format, lint, structure.
-6. `security`: logins, input, secrets, dependency and image vulnerabilities.
-7. `run-and-test`: the client starts and the task works against a running RR3-server.
+```
+implement
+  -> 1. syntax: it compiles, format and lint pass        fail -> back to implement
+  -> 2. code-quality                                     fail -> back to implement
+  -> 3. architecture                                     fail -> back to implement
+  -> 4. domain-driven-design                             fail -> back to implement
+  -> 5. design-patterns                                  fail -> back to implement
+  -> 6. security                                         fail -> back to implement
+  -> 7. testing: every scenario has a test, all pass     fail -> back to implement
+  -> 8. run-and-test: the client starts and the task works against a running RR3-server   fail -> back to implement
+  -> all pass: status updated, commit
+```
+
+- After going back to implement, the loop starts again at step 1, never where it failed.
+- Each step is a real run of its skill, with its result written in the task's report. A step is
+  never assumed to pass.
+- The commit message is written only after step 8 passes.
 
 ## Writing a task
 
