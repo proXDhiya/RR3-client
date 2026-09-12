@@ -1,0 +1,12 @@
+Checks: >
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  cert-*,
+  performance-*,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  -modernize-use-nodiscard,
+  readability-else-after-return,
+  readability-redundant-*,
+  misc-unused-*
+HeaderFilterRegex: 'src/.*'

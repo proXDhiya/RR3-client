@@ -1,0 +1,18 @@
+#!/bin/sh
+# Builds the client and runs its tests in the build image. The host needs Docker only.
+#   ./build          build and run the tests
+#   ./build format   check the format
+#   ./build lint     run the linter
+set -eu
+cd "$(dirname "$0")"
+image=rr3-client-build:2
+docker build -q -t "$image" -f docker/linux-x86_64.Dockerfile docker >/dev/null
+run() { docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" -w /src "$image" sh -c "$1"; }
+configure='cmake -S . -B out/linux-x86_64 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null'
+sources='find src tests -name "*.cpp" -o -name "*.h"'
+case "${1:-test}" in
+  test) run "$configure && cmake --build out/linux-x86_64 && ctest --test-dir out/linux-x86_64 --output-on-failure" ;;
+  format) run "$sources | xargs clang-format-14 --dry-run -Werror" ;;
+  lint) run "$configure && $sources | grep '\.cpp$' | xargs clang-tidy-14 -p out/linux-x86_64 --quiet --warnings-as-errors='*'" ;;
+  *) echo "usage: ./build [test|format|lint]" >&2; exit 2 ;;
+esac
