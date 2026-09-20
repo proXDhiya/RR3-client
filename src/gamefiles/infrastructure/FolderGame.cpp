@@ -41,6 +41,10 @@ std::optional<std::string> FolderGame::apkVersionName() const {
   return binaryXmlAttribute(*manifest, "manifest", "versionName");
 }
 
+std::optional<std::vector<std::uint8_t>> FolderGame::apkEntry(const std::string& entry) const {
+  return apk_.has_value() ? apk_->read(entry) : std::nullopt;
+}
+
 bool FolderGame::dataHas(const std::string& path) const {
   std::error_code error;
   return std::filesystem::exists(folder_ / "files" / std::filesystem::path(path), error);

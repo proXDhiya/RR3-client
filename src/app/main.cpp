@@ -1,13 +1,18 @@
 // rr3-client: the client of the Real Racing 3 restoration.
 //   rr3-client check-game [folder]   checks the game folder (default: game) and prints the report.
-// Exit code 0: the game data is complete. 1: something is missing. 2: wrong use.
+//   rr3-client load-game [folder]    loads the game's libraries from its APK and lists, for each,
+//   the
+//                                    imports the engine does not provide yet.
+// Exit code 0: done. 1: the game data is incomplete or a library failed to load. 2: wrong use.
 #include <filesystem>
 #include <iostream>
 #include <span>
 #include <string_view>
 
+#include "engine/application/LoadGame.h"
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/FolderGame.h"
+#include "platform/Memory.h"
 
 namespace {
 
@@ -18,14 +23,53 @@ int checkGame(const std::filesystem::path& folder) {
   return report.complete() ? 0 : 1;
 }
 
+constexpr std::string_view kGameLibrary = "libRealRacing3.so";
+constexpr std::string_view kLibraryFolder = "lib/arm64-v8a/";
+
+int loadGame(const std::filesystem::path& folder) {
+  rr3::gamefiles::FolderGame game(folder);
+  auto report = rr3::gamefiles::CheckGame(game).run();
+  if (!report.complete()) {
+    std::cout << rr3::gamefiles::CheckGame::describe(report);
+    return 1;
+  }
+  auto memory = rr3::platform::memory();
+  auto source = [&game](const std::string& name) {
+    return game.apkEntry(std::string(kLibraryFolder) + name);
+  };
+  auto runtime = [](const std::string&) { return std::uintptr_t{0}; };
+  auto loaded = rr3::engine::LoadGame(*memory, source, runtime).run(std::string(kGameLibrary));
+  for (const auto& name : loaded.order) {
+    const auto& library = loaded.libraries.at(name);
+    std::cout << name << ": " << library.exports.size() << " exports, "
+              << library.initializers.size() << " initializers, " << library.unresolved.size()
+              << " imports not provided\n";
+    for (const auto& symbol : library.unresolved) {
+      std::cout << "  " << symbol << "\n";
+    }
+  }
+  for (const auto& error : loaded.errors) {
+    std::cout << "error: " << error << "\n";
+  }
+  return loaded.errors.empty() ? 0 : 1;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   std::span<char*> args(argv, static_cast<std::size_t>(argc));
-  if (args.size() >= 2 && std::string_view(args[1]) == "check-game" && args.size() <= 3) {
-    return checkGame(args.size() == 3 ? std::filesystem::path(args[2])
-                                      : std::filesystem::path("game"));
+  if (args.size() < 2 || args.size() > 3) {
+    std::cerr << "usage: rr3-client check-game|load-game [folder]\n";
+    return 2;
   }
-  std::cerr << "usage: rr3-client check-game [folder]\n";
+  std::string_view command(args[1]);
+  auto folder = args.size() == 3 ? std::filesystem::path(args[2]) : std::filesystem::path("game");
+  if (command == "check-game") {
+    return checkGame(folder);
+  }
+  if (command == "load-game") {
+    return loadGame(folder);
+  }
+  std::cerr << "usage: rr3-client check-game|load-game [folder]\n";
   return 2;
 }

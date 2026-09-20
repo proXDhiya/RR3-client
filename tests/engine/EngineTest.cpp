@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iterator>
 
+#include "engine/application/LoadGame.h"
 #include "engine/cpu/Cpu.h"
 #include "engine/loader/Elf.h"
 
@@ -130,6 +131,35 @@ TEST_F(Engine, RefusesWhatIsNotAnArm64Library) {
       memory->release(library->base, library->size);
     }
   }
+}
+
+TEST_F(Engine, LoadsALibraryWithTheRuntimeProvidingItsImports) {
+  LibrarySource source = [](const std::string& name) -> std::optional<std::vector<std::uint8_t>> {
+    if (name == "sample.so") {
+      return sample();
+    }
+    return std::nullopt;
+  };
+  auto game = LoadGame(*memory, source, [this](const std::string& symbol) {
+                return symbol == "host_double" ? thunk : std::uintptr_t{0};
+              }).run("sample.so");
+
+  EXPECT_TRUE(game.errors.empty());
+  EXPECT_EQ(game.order, std::vector<std::string>{"sample.so"});
+  EXPECT_TRUE(game.libraries.at("sample.so").unresolved.empty());
+  EXPECT_TRUE(neededLibraries(sample()).empty());
+  EXPECT_TRUE(neededLibraries({}).empty());
+}
+
+TEST_F(Engine, ALibraryTheApkHasNotIsLeftToTheRuntime) {
+  LibrarySource none = [](const std::string&) {
+    return std::optional<std::vector<std::uint8_t>>{};
+  };
+  auto game = LoadGame(*memory, none, [](const std::string&) {
+                return std::uintptr_t{0};
+              }).run("libRealRacing3.so");
+  EXPECT_TRUE(game.order.empty());
+  EXPECT_TRUE(game.errors.empty());
 }
 
 }  // namespace

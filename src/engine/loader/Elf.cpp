@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <optional>
 
 namespace rr3::engine {
 namespace {
@@ -85,6 +86,74 @@ platform::Access accessOf(std::uint32_t flags) {
 }
 
 }  // namespace
+
+std::vector<std::string> neededLibraries(const std::vector<std::uint8_t>& bytes) {
+  File file(bytes);
+  std::vector<std::string> needed;
+  const std::array<std::uint8_t, 6> magic = {0x7F, 'E', 'L', 'F', 2, 1};
+  if (!file.fits(0, kHeaderSize) || std::memcmp(file.data(0), magic.data(), magic.size()) != 0 ||
+      file.read<std::uint16_t>(kPhentsize) != kProgramHeaderSize) {
+    return needed;
+  }
+  auto phoff = file.read<std::uint64_t>(kPhoff);
+  auto phnum = file.read<std::uint16_t>(kPhnum);
+  if (!file.fits(phoff, static_cast<std::uint64_t>(phnum) * kProgramHeaderSize)) {
+    return needed;
+  }
+  std::vector<Segment> loads;
+  std::optional<Segment> dynamic;
+  for (std::uint16_t i = 0; i < phnum; ++i) {
+    auto h = phoff + static_cast<std::uint64_t>(i) * kProgramHeaderSize;
+    Segment s{file.read<std::uint32_t>(h),      file.read<std::uint32_t>(h + 4),
+              file.read<std::uint64_t>(h + 8),  file.read<std::uint64_t>(h + 16),
+              file.read<std::uint64_t>(h + 32), file.read<std::uint64_t>(h + 40)};
+    if (s.type == kLoad) {
+      loads.push_back(s);
+    } else if (s.type == kDynamic) {
+      dynamic = s;
+    }
+  }
+  // a virtual address of the image as an offset of the file
+  auto offsetOf = [&loads](std::uint64_t vaddr) -> std::optional<std::uint64_t> {
+    for (const auto& s : loads) {
+      if (vaddr >= s.vaddr && vaddr - s.vaddr < s.filesz) {
+        return s.offset + (vaddr - s.vaddr);
+      }
+    }
+    return std::nullopt;
+  };
+  if (!dynamic.has_value() || !file.fits(dynamic->offset, dynamic->filesz)) {
+    return needed;
+  }
+  std::vector<std::uint64_t> names;
+  std::uint64_t strtab = 0;
+  std::uint64_t strsz = 0;
+  for (std::uint64_t d = dynamic->offset; d + 16 <= dynamic->offset + dynamic->filesz; d += 16) {
+    auto tag = file.read<std::int64_t>(d);
+    auto value = file.read<std::uint64_t>(d + 8);
+    if (tag == kNull) {
+      break;
+    }
+    if (tag == kNeeded) {
+      names.push_back(value);
+    } else if (tag == kStrtab) {
+      strtab = value;
+    } else if (tag == kStrSize) {
+      strsz = value;
+    }
+  }
+  auto table = offsetOf(strtab);
+  if (!table.has_value() || !file.fits(*table, strsz)) {
+    return needed;
+  }
+  for (auto offset : names) {
+    if (offset < strsz) {
+      const char* text = reinterpret_cast<const char*>(file.data(*table + offset));  // NOLINT
+      needed.emplace_back(text, strnlen(text, strsz - offset));
+    }
+  }
+  return needed;
+}
 
 std::optional<LoadedLibrary> ElfLoader::load(const std::vector<std::uint8_t>& bytes,
                                              const Resolver& resolve, LoadError& error) const {

@@ -2,6 +2,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -19,6 +20,8 @@ class GameFolder {
   virtual bool apkHas(const std::string& entry) const = 0;
   // The versionName of the APK's manifest, or nothing when it cannot be read.
   virtual std::optional<std::string> apkVersionName() const = 0;
+  // The bytes of an entry of the APK (a library, the manifest), or nothing when it is absent.
+  virtual std::optional<std::vector<std::uint8_t>> apkEntry(const std::string& entry) const = 0;
   // A file or folder of the game data, by its path under the data folder.
   virtual bool dataHas(const std::string& path) const = 0;
 };

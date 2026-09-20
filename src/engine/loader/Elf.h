@@ -30,6 +30,10 @@ struct LoadError {
   std::string reason;
 };
 
+// The libraries this file names as needed (DT_NEEDED), read without loading it. Empty for a file
+// that is not a library or is damaged.
+std::vector<std::string> neededLibraries(const std::vector<std::uint8_t>& file);
+
 // Loads the library's bytes into memory from the platform. Every field of the file is checked
 // against its size: a damaged or foreign file is refused with the reason.
 class ElfLoader {

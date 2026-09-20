@@ -21,8 +21,8 @@ class ZipArchive {
   // The entry's bytes, or nothing when it is absent, damaged or too large.
   std::optional<std::vector<std::uint8_t>> read(const std::string& name) const;
 
-  // The largest entry read into memory: the manifest is a few kilobytes.
-  static constexpr std::uint32_t kMaxEntry = 16U * 1024U * 1024U;
+  // The largest entry read into memory: the game's own library is about 50 MB.
+  static constexpr std::uint32_t kMaxEntry = std::uint32_t{256} * 1024 * 1024;
 
  private:
   struct Entry {

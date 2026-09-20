@@ -19,6 +19,7 @@ class FolderGame final : public GameFolder {
   bool hasApk() const override { return apk_.has_value(); }
   bool apkHas(const std::string& entry) const override;
   std::optional<std::string> apkVersionName() const override;
+  std::optional<std::vector<std::uint8_t>> apkEntry(const std::string& entry) const override;
   bool dataHas(const std::string& path) const override;
 
  private:

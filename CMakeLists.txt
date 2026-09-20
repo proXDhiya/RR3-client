@@ -51,14 +51,15 @@ target_include_directories(rr3-gamefiles PUBLIC src)
 target_link_libraries(rr3-gamefiles PRIVATE ZLIB::ZLIB)
 
 # engine: the game's ARM64 libraries loaded and run on the host
-add_library(rr3-engine STATIC src/engine/loader/Elf.cpp src/engine/cpu/DynarmicCpu.cpp)
+add_library(rr3-engine STATIC
+  src/engine/loader/Elf.cpp src/engine/cpu/DynarmicCpu.cpp src/engine/application/LoadGame.cpp)
 target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-engine PUBLIC src)
 target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic)
 
 add_executable(rr3-client src/app/main.cpp)
 target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
-target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-platform)
+target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform)
 
 enable_testing()
 add_executable(rr3-client-tests
