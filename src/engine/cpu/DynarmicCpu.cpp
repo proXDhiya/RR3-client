@@ -1,0 +1,228 @@
+#include <dynarmic/interface/A64/a64.h>
+#include <dynarmic/interface/A64/config.h>
+#include <dynarmic/interface/exclusive_monitor.h>
+
+#include <chrono>
+#include <cstring>
+#include <thread>
+
+#include "engine/cpu/Cpu.h"
+
+namespace rr3::engine {
+namespace {
+
+// Addresses below this are never mapped: a read there is a null pointer of the game.
+constexpr std::uint64_t kLowestAddress = 0x10000;
+constexpr std::size_t kCodeCache = std::size_t{64} * 1024 * 1024;
+constexpr std::uint64_t kTicks = 1ULL << 40U;
+constexpr std::uint32_t kDczid = 4;               // 64-byte DC ZVA blocks
+constexpr std::uint32_t kCtr = 0x8444C004;        // cache line sizes of a phone's cores
+constexpr std::uint64_t kCounterHz = 19'200'000;  // the timer frequency of phones
+constexpr int kMaxArguments = 8;
+constexpr int kLinkRegister = 30;
+
+// a 128-bit value for the guest's 16-byte exclusive stores (a GCC and Clang extension)
+__extension__ using Uint128 = unsigned __int128;
+
+Dynarmic::ExclusiveMonitor& monitor() {
+  static Dynarmic::ExclusiveMonitor shared(1024);  // NOLINT(cppcoreguidelines-avoid-magic-numbers)
+  return shared;
+}
+
+class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, private Registers {
+ public:
+  DynarmicCpu(SvcHandler& handler, platform::Memory& memory) : handler_(handler), memory_(memory) {
+    // the return address of every call: one instruction that hands control back
+    trampoline_ = memory_.allocate(memory_.pageSize());
+    auto instruction = svcInstruction(kReturn);
+    std::memcpy(pointer(trampoline_), &instruction, sizeof(instruction));
+    memory_.protect(trampoline_, memory_.pageSize(), platform::Access::ReadExecute);
+
+    Dynarmic::A64::UserConfig config;
+    config.callbacks = this;
+    config.processor_id = nextProcessor();
+    config.global_monitor = &monitor();
+    config.tpidr_el0 = &threadPointer_;
+    config.tpidrro_el0 = &threadPointerReadOnly_;
+    config.fastmem_pointer = 0;              // guest addresses are host addresses
+    config.fastmem_address_space_bits = 48;  // NOLINT(cppcoreguidelines-avoid-magic-numbers)
+    config.silently_mirror_fastmem = true;
+    config.fastmem_exclusive_access = true;
+    config.enable_cycle_counting = false;
+    config.wall_clock_cntpct = true;
+    config.dczid_el0 = kDczid;
+    config.ctr_el0 = kCtr;
+    config.code_cache_size = kCodeCache;
+    jit_ = std::make_unique<Dynarmic::A64::Jit>(config);
+  }
+
+  ~DynarmicCpu() override { memory_.release(trampoline_, memory_.pageSize()); }
+  DynarmicCpu(const DynarmicCpu&) = delete;
+  DynarmicCpu& operator=(const DynarmicCpu&) = delete;
+
+  std::optional<std::uint64_t> call(std::uintptr_t function,
+                                    std::span<const std::uint64_t> arguments,
+                                    std::uintptr_t stackTop) override {
+    if (arguments.size() > kMaxArguments) {
+      error_ = "more than 8 arguments";
+      return std::nullopt;
+    }
+    error_.clear();
+    for (std::size_t i = 0; i < arguments.size(); ++i) {
+      jit_->SetRegister(i, arguments[i]);
+    }
+    jit_->SetRegister(kLinkRegister, trampoline_);
+    jit_->SetSP(stackTop & ~std::uintptr_t{15});
+    jit_->SetPC(function);
+    returned_ = false;
+    while (!returned_ && error_.empty()) {
+      jit_->Run();
+    }
+    if (!error_.empty()) {
+      return std::nullopt;
+    }
+    return jit_->GetRegister(0);
+  }
+
+  const std::string& error() const override { return error_; }
+  void setThreadPointer(std::uint64_t value) override { threadPointer_ = value; }
+
+ private:
+  static std::uint8_t* pointer(std::uintptr_t address) {
+    return reinterpret_cast<std::uint8_t*>(address);  // NOLINT(performance-no-int-to-ptr)
+  }
+  static std::uint32_t nextProcessor() {
+    static std::atomic<std::uint32_t> next{0};
+    return next++ % 1024;  // NOLINT(cppcoreguidelines-avoid-magic-numbers)
+  }
+
+  template <typename T>
+  T read(std::uint64_t address) {
+    T value{};
+    if (address < kLowestAddress) {
+      stop("read of address " + std::to_string(address));
+      return value;
+    }
+    std::memcpy(&value, pointer(address), sizeof(T));
+    return value;
+  }
+  template <typename T>
+  void write(std::uint64_t address, T value) {
+    if (address < kLowestAddress) {
+      stop("write to address " + std::to_string(address));
+      return;
+    }
+    std::memcpy(pointer(address), &value, sizeof(T));
+  }
+  template <typename T>
+  bool exchange(std::uint64_t address, T value, T expected) {
+    if (address < kLowestAddress) {
+      stop("exclusive write to address " + std::to_string(address));
+      return false;
+    }
+    return __atomic_compare_exchange_n(reinterpret_cast<T*>(address),  // NOLINT
+                                       &expected, value, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+  }
+  void stop(const std::string& why) {
+    error_ = why + " (pc " + std::to_string(jit_->GetPC()) + ")";
+    jit_->HaltExecution();
+  }
+
+  // ---- dynarmic callbacks
+  std::optional<std::uint32_t> MemoryReadCode(std::uint64_t address) override {
+    if (address < kLowestAddress) {
+      stop("jump to address " + std::to_string(address));
+      return svcInstruction(kReturn);
+    }
+    return read<std::uint32_t>(address);
+  }
+  std::uint8_t MemoryRead8(std::uint64_t a) override { return read<std::uint8_t>(a); }
+  std::uint16_t MemoryRead16(std::uint64_t a) override { return read<std::uint16_t>(a); }
+  std::uint32_t MemoryRead32(std::uint64_t a) override { return read<std::uint32_t>(a); }
+  std::uint64_t MemoryRead64(std::uint64_t a) override { return read<std::uint64_t>(a); }
+  Dynarmic::A64::Vector MemoryRead128(std::uint64_t a) override {
+    return {read<std::uint64_t>(a), read<std::uint64_t>(a + 8)};
+  }
+  void MemoryWrite8(std::uint64_t a, std::uint8_t v) override { write(a, v); }
+  void MemoryWrite16(std::uint64_t a, std::uint16_t v) override { write(a, v); }
+  void MemoryWrite32(std::uint64_t a, std::uint32_t v) override { write(a, v); }
+  void MemoryWrite64(std::uint64_t a, std::uint64_t v) override { write(a, v); }
+  void MemoryWrite128(std::uint64_t a, Dynarmic::A64::Vector v) override {
+    write(a, v[0]);
+    write(a + 8, v[1]);
+  }
+  bool MemoryWriteExclusive8(std::uint64_t a, std::uint8_t v, std::uint8_t e) override {
+    return exchange(a, v, e);
+  }
+  bool MemoryWriteExclusive16(std::uint64_t a, std::uint16_t v, std::uint16_t e) override {
+    return exchange(a, v, e);
+  }
+  bool MemoryWriteExclusive32(std::uint64_t a, std::uint32_t v, std::uint32_t e) override {
+    return exchange(a, v, e);
+  }
+  bool MemoryWriteExclusive64(std::uint64_t a, std::uint64_t v, std::uint64_t e) override {
+    return exchange(a, v, e);
+  }
+  bool MemoryWriteExclusive128(std::uint64_t a, Dynarmic::A64::Vector v,
+                               Dynarmic::A64::Vector e) override {
+    Uint128 value = (static_cast<Uint128>(v[1]) << 64U) | v[0];     // NOLINT
+    Uint128 expected = (static_cast<Uint128>(e[1]) << 64U) | e[0];  // NOLINT
+    return exchange(a, value, expected);
+  }
+  void InterpreterFallback(std::uint64_t pc, std::size_t) override {
+    stop("instruction dynarmic cannot run at " + std::to_string(pc));
+  }
+  void CallSVC(std::uint32_t number) override {
+    if (number == kReturn) {
+      returned_ = true;
+      jit_->HaltExecution();
+      return;
+    }
+    handler_.svc(number, *this);
+  }
+  void ExceptionRaised(std::uint64_t pc, Dynarmic::A64::Exception exception) override {
+    using E = Dynarmic::A64::Exception;
+    if (exception == E::Yield || exception == E::WaitForEvent || exception == E::WaitForInterrupt) {
+      std::this_thread::yield();
+      return;
+    }
+    if (exception == E::SendEvent || exception == E::SendEventLocal) {
+      return;
+    }
+    stop("CPU exception " + std::to_string(static_cast<int>(exception)) + " at " +
+         std::to_string(pc));
+  }
+  void AddTicks(std::uint64_t) override {}
+  std::uint64_t GetTicksRemaining() override { return kTicks; }
+  std::uint64_t GetCNTPCT() override {
+    auto since = std::chrono::steady_clock::now().time_since_epoch();
+    auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(since).count();
+    return static_cast<std::uint64_t>(ns) / 1000U * kCounterHz / 1'000'000U;  // NOLINT
+  }
+
+  // ---- registers for the handler
+  std::uint64_t x(int index) const override {
+    return jit_->GetRegister(static_cast<std::size_t>(index));
+  }
+  void setX(int index, std::uint64_t value) override {
+    jit_->SetRegister(static_cast<std::size_t>(index), value);
+  }
+  std::uint64_t pc() const override { return jit_->GetPC(); }
+
+  SvcHandler& handler_;
+  platform::Memory& memory_;
+  std::unique_ptr<Dynarmic::A64::Jit> jit_;
+  std::uintptr_t trampoline_ = 0;
+  std::uint64_t threadPointer_ = 0;
+  std::uint64_t threadPointerReadOnly_ = 0;
+  bool returned_ = false;
+  std::string error_;
+};
+
+}  // namespace
+
+std::unique_ptr<Cpu> dynarmicCpu(SvcHandler& handler, platform::Memory& memory) {
+  return std::make_unique<DynarmicCpu>(handler, memory);
+}
+
+}  // namespace rr3::engine

@@ -1,16 +1,41 @@
 cmake_minimum_required(VERSION 3.25)
-project(rr3-client VERSION 0.1.0 LANGUAGES CXX)
+project(rr3-client VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-add_compile_options(-Wall -Wextra -Wpedantic -Werror)
+
+include(FetchContent)
 
 find_package(ZLIB REQUIRED)
-find_package(GTest REQUIRED)
+find_package(Boost 1.57 REQUIRED)
+
+# dynarmic: the ARM64 JIT of the engine (azahar-emu fork), pinned, with its bundled externals
+set(DYNARMIC_USE_BUNDLED_EXTERNALS ON CACHE BOOL "" FORCE)
+set(DYNARMIC_TESTS OFF CACHE BOOL "" FORCE)
+set(DYNARMIC_FRONTENDS A64 CACHE STRING "" FORCE)
+set(DYNARMIC_WARNINGS_AS_ERRORS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(dynarmic
+  GIT_REPOSITORY https://github.com/azahar-emu/dynarmic.git
+  GIT_TAG a46601580d5512d324104f985b5f0209dc980ddc
+  GIT_SUBMODULES_RECURSE ON
+  SYSTEM)
+
+# GoogleTest, pinned
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(googletest
+  GIT_REPOSITORY https://github.com/google/googletest.git
+  GIT_TAG v1.15.2
+  SYSTEM)
+
+FetchContent_MakeAvailable(dynarmic googletest)
+
+# the client's own code: every warning is an error (the fetched libraries keep their own flags)
+set(RR3_WARNINGS -Wall -Wextra -Wpedantic -Werror)
 
 # platform: everything that depends on the operating system, one implementation per system
-add_library(rr3-platform STATIC src/platform/linux/LinuxPlatform.cpp)
+add_library(rr3-platform STATIC src/platform/linux/LinuxPlatform.cpp src/platform/linux/LinuxMemory.cpp)
+target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-platform PUBLIC src)
 
 # gamefiles: the player's own copy of the game, checked before the game starts
@@ -21,10 +46,18 @@ add_library(rr3-gamefiles STATIC
   src/gamefiles/infrastructure/ZipArchive.cpp
   src/gamefiles/infrastructure/BinaryXml.cpp
   src/gamefiles/infrastructure/FolderGame.cpp)
+target_compile_options(rr3-gamefiles PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-gamefiles PUBLIC src)
 target_link_libraries(rr3-gamefiles PRIVATE ZLIB::ZLIB)
 
+# engine: the game's ARM64 libraries loaded and run on the host
+add_library(rr3-engine STATIC src/engine/loader/Elf.cpp src/engine/cpu/DynarmicCpu.cpp)
+target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})
+target_include_directories(rr3-engine PUBLIC src)
+target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic)
+
 add_executable(rr3-client src/app/main.cpp)
+target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
 target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-platform)
 
 enable_testing()
@@ -33,9 +66,24 @@ add_executable(rr3-client-tests
   tests/gamefiles/BinaryXmlTest.cpp
   tests/gamefiles/ZipArchiveTest.cpp
   tests/gamefiles/GameCheckTest.cpp
-  tests/gamefiles/TestApk.cpp)
+  tests/gamefiles/TestApk.cpp
+  tests/engine/EngineTest.cpp)
+target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
-target_link_libraries(rr3-client-tests PRIVATE rr3-gamefiles rr3-platform ZLIB::ZLIB GTest::gtest_main)
+target_link_libraries(rr3-client-tests PRIVATE
+  rr3-gamefiles rr3-engine rr3-platform ZLIB::ZLIB GTest::gtest_main)
+
+# a tiny ARM64 library the engine's tests load and run, built by clang for ARM64
+find_program(RR3_ARM64_CC NAMES clang clang-18 REQUIRED)
+set(RR3_SAMPLE_LIBRARY ${CMAKE_BINARY_DIR}/sample.so)
+add_custom_command(OUTPUT ${RR3_SAMPLE_LIBRARY}
+  COMMAND ${RR3_ARM64_CC} --target=aarch64-linux-gnu -fuse-ld=lld -O2 -fPIC -shared -nostdlib
+          -fno-stack-protector -o ${RR3_SAMPLE_LIBRARY} ${CMAKE_SOURCE_DIR}/tests/engine/guest/sample.c
+  DEPENDS ${CMAKE_SOURCE_DIR}/tests/engine/guest/sample.c)
+add_custom_target(rr3-sample-library DEPENDS ${RR3_SAMPLE_LIBRARY})
+add_dependencies(rr3-client-tests rr3-sample-library)
+target_compile_definitions(rr3-client-tests PRIVATE RR3_SAMPLE_LIBRARY="${RR3_SAMPLE_LIBRARY}")
+
 include(GoogleTest)
 gtest_discover_tests(rr3-client-tests)
 add_test(NAME architecture COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/check.sh ${CMAKE_SOURCE_DIR})

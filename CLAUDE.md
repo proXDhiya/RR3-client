@@ -11,7 +11,7 @@ Read the ones your task touches, every time.
 | [agent-behavior.md](.claude/rules/agent-behavior.md) | **Always.** Ask vs proceed, short answers, surgical changes |
 | [workflow.md](.claude/rules/workflow.md) | Commits, merge requests, the README |
 | [platforms.md](.claude/rules/platforms.md) | Anything that touches the operating system: files, folders, processes, window, audio, JIT memory, packaging |
-| [docker.md](.claude/rules/docker.md) | Building the client, the build image, where a test runs |
+| [build.md](.claude/rules/build.md) | Building the client natively on each system, its dependencies, where a test runs |
 | [tasks.md](.claude/rules/tasks.md) | `TASKS.md`, starting or finishing a task, the checks of a task |
 
 When a change adds a new area, its rule file is added in the same change and listed here. A rule

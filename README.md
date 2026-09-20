@@ -5,14 +5,23 @@ The client of the Real Racing 3 restoration. Players install it, sign in to an R
 
 ## Build
 
-The host needs Docker only. The build image (`docker/linux-x86_64.Dockerfile`) holds the compiler
-and libraries, from one dated Debian snapshot.
+The client is a native program, built with the system's own compiler. On Linux (Ubuntu 24.04 or
+Debian 12), install the tools once:
 
 ```sh
-./build          # build and run every test, output in out/linux-x86_64
-./build format   # check the format (clang-format)
-./build lint     # run the linter (clang-tidy)
+sudo apt install build-essential cmake ninja-build git zlib1g-dev libboost-dev clang lld \
+  clang-format clang-tidy
 ```
+
+Then build and test (the first build also fetches dynarmic and GoogleTest at pinned versions):
+
+```sh
+cmake --preset linux
+cmake --build --preset linux
+ctest --preset linux
+```
+
+The executable is `out/linux/rr3-client`.
 
 ## Game data
 
@@ -26,7 +35,7 @@ game/files/.depot/...           the game data the game downloaded
 Check it:
 
 ```sh
-./out/linux-x86_64/rr3-client check-game        # or check-game <folder>
+./out/linux/rr3-client check-game        # or check-game <folder>
 ```
 
 It prints the APK version when the data is complete (exit code 0), or names each missing file
