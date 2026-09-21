@@ -10,6 +10,8 @@
 #include <string_view>
 
 #include "engine/application/LoadGame.h"
+#include "engine/application/StartGame.h"
+#include "engine/runtime/Android.h"
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "platform/Memory.h"
@@ -54,12 +56,40 @@ int loadGame(const std::filesystem::path& folder) {
   return loaded.errors.empty() ? 0 : 1;
 }
 
+int startGame(const std::filesystem::path& folder) {
+  rr3::gamefiles::FolderGame game(folder);
+  auto check = rr3::gamefiles::CheckGame(game).run();
+  if (!check.complete()) {
+    std::cout << rr3::gamefiles::CheckGame::describe(check);
+    return 1;
+  }
+  auto memory = rr3::platform::memory();
+  auto runtime = rr3::engine::androidRuntime(
+      *memory, [](int priority, const std::string& tag, const std::string& text) {
+        std::cout << "[game " << priority << " " << tag << "] " << text << "\n";
+      });
+  auto source = [&game](const std::string& name) {
+    return game.apkEntry(std::string(kLibraryFolder) + name);
+  };
+  rr3::engine::StartGame start(*memory, source, *runtime);
+  auto report = start.run(std::string(kGameLibrary));
+  std::cout << "initializers run: " << report.initializersRun << " of " << report.initializers
+            << "\n";
+  if (!report.stoppedIn.empty()) {
+    std::cout << "stopped in " << report.stoppedIn << ": " << report.reason << "\n";
+  }
+  for (const auto& error : report.game.errors) {
+    std::cout << "error: " << error << "\n";
+  }
+  return report.stoppedIn.empty() && report.game.errors.empty() ? 0 : 1;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   std::span<char*> args(argv, static_cast<std::size_t>(argc));
   if (args.size() < 2 || args.size() > 3) {
-    std::cerr << "usage: rr3-client check-game|load-game [folder]\n";
+    std::cerr << "usage: rr3-client check-game|load-game|start-game [folder]\n";
     return 2;
   }
   std::string_view command(args[1]);
@@ -70,6 +100,9 @@ int main(int argc, char** argv) {
   if (command == "load-game") {
     return loadGame(folder);
   }
-  std::cerr << "usage: rr3-client check-game|load-game [folder]\n";
+  if (command == "start-game") {
+    return startGame(folder);
+  }
+  std::cerr << "usage: rr3-client check-game|load-game|start-game [folder]\n";
   return 2;
 }

@@ -1,0 +1,34 @@
+// The families of Android's C library the runtime provides, each installed by one function.
+#pragma once
+
+#include <functional>
+#include <string>
+
+#include "engine/runtime/Runtime.h"
+
+namespace rr3::engine::libc {
+
+void installStrings(Runtime& runtime);  // string.h, ctype.h, stdlib.h conversions, wchar.h
+void installMemory(Runtime& runtime);   // malloc and its family
+void installMath(Runtime& runtime);     // math.h
+// A line the game logs: Android's priority (2 verbose to 7 fatal), its tag, its text.
+using LogSink = std::function<void(int priority, const std::string& tag, const std::string& text)>;
+
+// atexit, stack protector, abort, errno, auxv, sysconf, properties, ctype table, Android's log
+void installStartup(Runtime& runtime, const LogSink& log);
+void installFormat(Runtime& runtime);
+
+// newlocale and the *_l functions, UTF-8 multibyte conversions, strftime.
+void installLocale(Runtime& runtime);
+
+// syscall(): futex, gettid, getrandom.
+void installSyscalls(Runtime& runtime);
+
+// pthread and semaphores. The memory gives each new guest thread its stack.
+void installThreads(Runtime& runtime, platform::Memory& memory);
+// The main guest thread's stack, which pthread_getattr_np reports.
+void setMainThreadStack(
+    std::uintptr_t stack,
+    std::uint64_t size);  // the printf family into buffers, and sscanf of numbers
+
+}  // namespace rr3::engine::libc

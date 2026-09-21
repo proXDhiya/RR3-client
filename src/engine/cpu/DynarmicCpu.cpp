@@ -20,6 +20,8 @@ constexpr std::uint32_t kCtr = 0x8444C004;        // cache line sizes of a phone
 constexpr std::uint64_t kCounterHz = 19'200'000;  // the timer frequency of phones
 constexpr int kMaxArguments = 8;
 constexpr int kLinkRegister = 30;
+// what a nested call leaves free below the caller's stack pointer
+constexpr std::uint64_t kRedZone = 512;
 
 // a 128-bit value for the guest's 16-byte exclusive stores (a GCC and Clang extension)
 __extension__ using Uint128 = unsigned __int128;
@@ -100,7 +102,7 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
   T read(std::uint64_t address) {
     T value{};
     if (address < kLowestAddress) {
-      stop("read of address " + std::to_string(address));
+      halt("read of address " + std::to_string(address));
       return value;
     }
     std::memcpy(&value, pointer(address), sizeof(T));
@@ -109,7 +111,7 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
   template <typename T>
   void write(std::uint64_t address, T value) {
     if (address < kLowestAddress) {
-      stop("write to address " + std::to_string(address));
+      halt("write to address " + std::to_string(address));
       return;
     }
     std::memcpy(pointer(address), &value, sizeof(T));
@@ -117,13 +119,13 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
   template <typename T>
   bool exchange(std::uint64_t address, T value, T expected) {
     if (address < kLowestAddress) {
-      stop("exclusive write to address " + std::to_string(address));
+      halt("exclusive write to address " + std::to_string(address));
       return false;
     }
     return __atomic_compare_exchange_n(reinterpret_cast<T*>(address),  // NOLINT
                                        &expected, value, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
   }
-  void stop(const std::string& why) {
+  void halt(const std::string& why) {
     error_ = why + " (pc " + std::to_string(jit_->GetPC()) + ")";
     jit_->HaltExecution();
   }
@@ -131,7 +133,7 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
   // ---- dynarmic callbacks
   std::optional<std::uint32_t> MemoryReadCode(std::uint64_t address) override {
     if (address < kLowestAddress) {
-      stop("jump to address " + std::to_string(address));
+      halt("jump to address " + std::to_string(address));
       return svcInstruction(kReturn);
     }
     return read<std::uint32_t>(address);
@@ -170,7 +172,7 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
     return exchange(a, value, expected);
   }
   void InterpreterFallback(std::uint64_t pc, std::size_t) override {
-    stop("instruction dynarmic cannot run at " + std::to_string(pc));
+    halt("instruction dynarmic cannot run at " + std::to_string(pc));
   }
   void CallSVC(std::uint32_t number) override {
     if (number == kReturn) {
@@ -189,7 +191,7 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
     if (exception == E::SendEvent || exception == E::SendEventLocal) {
       return;
     }
-    stop("CPU exception " + std::to_string(static_cast<int>(exception)) + " at " +
+    halt("CPU exception " + std::to_string(static_cast<int>(exception)) + " at " +
          std::to_string(pc));
   }
   void AddTicks(std::uint64_t) override {}
@@ -208,6 +210,27 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
     jit_->SetRegister(static_cast<std::size_t>(index), value);
   }
   std::uint64_t pc() const override { return jit_->GetPC(); }
+  std::uint64_t v(int index) const override {
+    return jit_->GetVector(static_cast<std::size_t>(index))[0];
+  }
+  void setV(int index, std::uint64_t low) override {
+    jit_->SetVector(static_cast<std::size_t>(index), {low, 0});
+  }
+  std::uint64_t sp() const override { return jit_->GetSP(); }
+  void stop(const std::string& reason) override { DynarmicCpu::halt(reason); }
+  std::optional<std::uint64_t> callGuest(std::uintptr_t function,
+                                         std::span<const std::uint64_t> arguments) override {
+    // a second JIT: this one is inside its Run, which cannot be entered again
+    if (!nested_) {
+      nested_ = std::make_unique<DynarmicCpu>(handler_, memory_);
+    }
+    nested_->setThreadPointer(threadPointer_);
+    auto result = nested_->call(function, arguments, jit_->GetSP() - kRedZone);
+    if (!result.has_value()) {
+      halt(nested_->error());
+    }
+    return result;
+  }
 
   SvcHandler& handler_;
   platform::Memory& memory_;
@@ -217,6 +240,7 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
   std::uint64_t threadPointerReadOnly_ = 0;
   bool returned_ = false;
   std::string error_;
+  std::unique_ptr<DynarmicCpu> nested_;
 };
 
 }  // namespace

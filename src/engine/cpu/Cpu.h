@@ -19,6 +19,17 @@ class Registers {
   virtual std::uint64_t x(int index) const = 0;
   virtual void setX(int index, std::uint64_t value) = 0;
   virtual std::uint64_t pc() const = 0;
+  // The low 64 bits of vector register v<index>: d<index> (a double) or s<index> (a float).
+  virtual std::uint64_t v(int index) const = 0;
+  virtual void setV(int index, std::uint64_t low) = 0;
+  virtual std::uint64_t sp() const = 0;
+  // Ends the guest call with this reason (an import the engine does not provide, a bad argument).
+  virtual void stop(const std::string& reason) = 0;
+  // Calls a guest function from inside a host function (pthread_once, qsort's comparator) and
+  // answers its x0, or nothing when it stopped. It runs on the same thread, below the caller's
+  // stack.
+  virtual std::optional<std::uint64_t> callGuest(std::uintptr_t function,
+                                                 std::span<const std::uint64_t> arguments) = 0;
 };
 
 class SvcHandler {

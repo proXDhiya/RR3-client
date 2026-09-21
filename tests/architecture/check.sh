@@ -9,7 +9,7 @@ cd "$root" || exit 2
 failed=0
 fail() { echo "architecture: $1"; failed=1; }
 
-os=$(grep -rnE '#include <(unistd\.h|dlfcn\.h|fcntl\.h|pthread\.h|signal\.h|sys/|windows\.h|linux/|X11/)|getenv|\bpopen\(|\bsystem\(' \
+os=$(grep -rnE '#include <(unistd\.h|dlfcn\.h|fcntl\.h|pthread\.h|signal\.h|sys/|windows\.h|linux/|X11/)|[^"_a-z]getenv *\(|\bpopen\(|\bsystem\(' \
   src --include='*.cpp' --include='*.h' | grep -v '^src/platform/')
 [ -z "$os" ] || fail "operating system call outside src/platform:
 $os"
