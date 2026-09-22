@@ -143,7 +143,8 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
   // ---- dynarmic callbacks
   std::optional<std::uint32_t> MemoryReadCode(std::uint64_t address) override {
     if (address < kLowestAddress || !memory_.owns(address, sizeof(std::uint32_t))) {
-      halt("jump to address " + std::to_string(address));
+      halt("jump to address " + std::to_string(address) + " from " +
+           std::to_string(jit_->GetRegister(kLinkRegister)));
       return svcInstruction(kReturn);
     }
     return read<std::uint32_t>(address);

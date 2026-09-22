@@ -43,6 +43,8 @@ constexpr std::uint64_t kDefaultStack = std::uint64_t{1} * 1024 * 1024;
 constexpr std::uint64_t kGuardSize = 4096;
 constexpr std::size_t kThreadBlockSize = 4096;
 constexpr std::uint64_t kMaxKeys = 1024;
+constexpr std::int32_t kOnceRunning = 1;
+constexpr std::int32_t kOnceDone = 2;
 
 template <typename T>
 T field(std::uint64_t base, std::size_t offset) {
@@ -216,6 +218,7 @@ struct State {
   std::map<std::uint64_t, std::uint64_t> keyDestructors;
   std::uint64_t nextKey = 1;
   std::mutex onceLock;
+  std::condition_variable onceDone;
 };
 
 State& state() {
@@ -359,13 +362,26 @@ void installThreads(Runtime& runtime, platform::Memory& memory) {
   });
 
   // once
+  // once: Android's pthread_once_t is one int: 0 not started, 1 running, 2 done. The routine
+  // runs without any lock held, so it may itself call pthread_once for another control.
   r.function("pthread_once", [](Call& c) {
-    auto* done = c.pointer<std::int32_t>(0);
-    std::lock_guard guard(state().onceLock);
-    if (*done == 0) {
-      *done = 1;
-      c.callGuest(c.u64(1), {});
+    auto* control = c.pointer<std::int32_t>(0);
+    std::unique_lock guard(state().onceLock);
+    if (*control == kOnceDone) {
+      c.returns(std::uint64_t{0});
+      return;
     }
+    if (*control == kOnceRunning) {
+      state().onceDone.wait(guard, [control] { return *control == kOnceDone; });
+      c.returns(std::uint64_t{0});
+      return;
+    }
+    *control = kOnceRunning;
+    guard.unlock();
+    c.callGuest(c.u64(1), {});
+    guard.lock();
+    *control = kOnceDone;
+    state().onceDone.notify_all();
     c.returns(std::uint64_t{0});
   });
 

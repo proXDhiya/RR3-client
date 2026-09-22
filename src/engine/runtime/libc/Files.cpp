@@ -7,19 +7,11 @@
 #include <map>
 #include <mutex>
 
+#include "engine/runtime/libc/Descriptors.h"
 #include "engine/runtime/libc/Families.h"
 
 namespace rr3::engine::libc {
 namespace {
-
-// open flags of Android on ARM64 (asm-generic/fcntl.h)
-constexpr std::uint32_t kWriteOnly = 01;
-constexpr std::uint32_t kReadWrite = 02;
-constexpr std::uint32_t kCreate = 0100;
-constexpr std::uint32_t kExclusive = 0200;
-constexpr std::uint32_t kTruncate = 01000;
-constexpr std::uint32_t kAppend = 02000;
-constexpr std::uint32_t kDirectoryFlag = 040000;
 
 // struct stat of Android on ARM64 (asm-generic/stat.h): 128 bytes
 constexpr std::size_t kStatSize = 128;
@@ -47,7 +39,6 @@ constexpr std::size_t kNameMax = 255;
 constexpr std::uint8_t kTypeFolder = 4;
 constexpr std::uint8_t kTypeFile = 8;
 
-constexpr std::int64_t kConsole = 3;  // descriptors below this are the console
 constexpr std::uint64_t kFailed = static_cast<std::uint64_t>(-1);
 
 struct OpenDirectory {
@@ -58,8 +49,6 @@ struct OpenDirectory {
 
 struct State {
   std::mutex lock;
-  std::map<std::int64_t, std::int64_t> handles;  // guest descriptor -> platform handle
-  std::int64_t nextDescriptor = 10;
   std::map<std::uint64_t, std::unique_ptr<OpenDirectory>> directories;
 };
 
@@ -101,127 +90,35 @@ void fillStat(std::uint8_t* s, const platform::FileInfo& info) {
   }
 }
 
-std::optional<std::int64_t> handleOf(std::int64_t descriptor) {
-  std::lock_guard guard(state().lock);
-  auto found = state().handles.find(descriptor);
-  if (found == state().handles.end()) {
-    return std::nullopt;
-  }
-  return found->second;
-}
-
 }  // namespace
 
-void installFiles(Runtime& r, platform::Files& files, const AndroidPaths& paths,
-                  const LogSink& log) {
+Descriptors& installFiles(Runtime& r, platform::Files& files, const AndroidPaths& paths,
+                          const LogSink& log) {
+  static std::unique_ptr<Descriptors> shared;
+  shared = std::make_unique<Descriptors>(files, paths, log);
+  Descriptors& d = *shared;
   auto path = [&paths](Call& c, int index, bool writing) {
     return paths.host(c.text(index) != nullptr ? c.text(index) : "", writing);
   };
-  auto openFile = [&files, path](Call& c, int pathIndex, std::uint32_t flags) {
-    bool writing = (flags & (kWriteOnly | kReadWrite | kCreate | kTruncate | kAppend)) != 0;
-    auto host = path(c, pathIndex, writing);
-    if (!host) {
-      fail(c, -ENOENT);
-      return;
-    }
-    if (writing) {
-      std::error_code ignored;
-      std::filesystem::create_directories(host->parent_path(), ignored);
-    }
-    auto info = files.info(*host);
-    if ((flags & kDirectoryFlag) != 0 && (!info || !info->directory)) {
-      fail(c, info ? -ENOTDIR : -ENOENT);
-      return;
-    }
-    platform::OpenMode mode;
-    mode.read = (flags & kWriteOnly) == 0;
-    mode.write = (flags & (kWriteOnly | kReadWrite)) != 0;
-    mode.create = (flags & kCreate) != 0;
-    mode.exclusive = (flags & kExclusive) != 0;
-    mode.truncate = (flags & kTruncate) != 0;
-    mode.append = (flags & kAppend) != 0;
-    auto handle = files.open(*host, mode);
-    if (handle < 0) {
-      fail(c, handle);
-      return;
-    }
-    std::lock_guard guard(state().lock);
-    auto descriptor = state().nextDescriptor++;
-    state().handles[descriptor] = handle;
-    c.returns(static_cast<std::uint64_t>(descriptor));
-  };
-  r.function("open", [openFile](Call& c) { openFile(c, 0, c.u32(1)); });
-  r.function("__open_2", [openFile](Call& c) { openFile(c, 0, c.u32(1)); });
-  r.function("close", [&files](Call& c) {
-    auto descriptor = c.i64(0);
-    if (descriptor < kConsole) {
-      c.returns(std::uint64_t{0});
-      return;
-    }
-    std::int64_t handle = 0;
-    {
-      std::lock_guard guard(state().lock);
-      auto found = state().handles.find(descriptor);
-      if (found == state().handles.end()) {
-        fail(c, -EBADF);
-        return;
-      }
-      handle = found->second;
-      state().handles.erase(found);
-    }
-    answer(c, files.close(handle));
-  });
-  auto readFile = [&files](Call& c) {
-    if (c.i64(0) >= 0 && c.i64(0) < kConsole) {
-      c.returns(std::uint64_t{0});  // the console has nothing to read
-      return;
-    }
-    auto handle = handleOf(c.i64(0));
-    if (!handle) {
-      fail(c, -EBADF);
-      return;
-    }
-    answer(c, files.read(*handle, c.pointer<void>(1), c.u64(2)));
-  };
-  r.function("read", readFile);
-  r.function("__read_chk", [readFile](Call& c) {
+  r.function("open", [&d](Call& c) { answer(c, d.open(c.text(0), c.u32(1))); });
+  r.function("__open_2", [&d](Call& c) { answer(c, d.open(c.text(0), c.u32(1))); });
+  r.function("close", [&d](Call& c) { answer(c, d.close(c.i64(0))); });
+  r.function("read", [&d](Call& c) { answer(c, d.read(c.i64(0), c.pointer<void>(1), c.u64(2))); });
+  r.function("__read_chk", [&d](Call& c) {
     if (c.u64(2) > c.u64(3)) {
       c.stop("read would write past the end of its buffer");
       return;
     }
-    readFile(c);
+    answer(c, d.read(c.i64(0), c.pointer<void>(1), c.u64(2)));
   });
-  r.function("write", [&files, log](Call& c) {
-    if (c.i64(0) >= 0 && c.i64(0) < kConsole) {
-      log(c.i64(0) == 2 ? 6 : 4, c.i64(0) == 2 ? "stderr" : "stdout",
-          std::string(c.text(1), c.u64(2)));
-      c.returns(c.u64(2));
-      return;
-    }
-    auto handle = handleOf(c.i64(0));
-    if (!handle) {
-      fail(c, -EBADF);
-      return;
-    }
-    answer(c, files.write(*handle, c.pointer<const void>(1), c.u64(2)));
-  });
-  auto seekFile = [&files](Call& c) {
-    auto handle = handleOf(c.i64(0));
-    if (!handle) {
-      fail(c, -EBADF);
-      return;
-    }
-    auto whence = c.i32(2);
-    answer(c, files.seek(*handle, c.i64(1),
-                         whence == 0   ? platform::Seek::Start
-                         : whence == 1 ? platform::Seek::Current
-                                       : platform::Seek::End));
-  };
-  r.function("lseek", seekFile);
-  r.function("lseek64", seekFile);
-  r.function("fstat", [&files](Call& c) {
-    auto handle = handleOf(c.i64(0));
-    auto info = handle ? files.infoOf(*handle) : std::nullopt;
+  r.function("write",
+             [&d](Call& c) { answer(c, d.write(c.i64(0), c.pointer<const void>(1), c.u64(2))); });
+  r.function("lseek", [&d](Call& c) { answer(c, d.seek(c.i64(0), c.i64(1), c.i32(2))); });
+  r.function("lseek64", [&d](Call& c) { answer(c, d.seek(c.i64(0), c.i64(1), c.i32(2))); });
+  r.function("ftruncate", [&d](Call& c) { answer(c, d.truncate(c.i64(0), c.u64(1))); });
+  r.function("fsync", [&d](Call& c) { answer(c, d.sync(c.i64(0))); });
+  r.function("fstat", [&d](Call& c) {
+    auto info = d.info(c.i64(0));
     if (!info) {
       fail(c, -EBADF);
       return;
@@ -267,14 +164,6 @@ void installFiles(Runtime& r, platform::Files& files, const AndroidPaths& paths,
     auto to = path(c, 1, true);
     answer(c, from && to ? files.rename(*from, *to) : -ENOENT);
   });
-  r.function("ftruncate", [&files](Call& c) {
-    auto handle = handleOf(c.i64(0));
-    answer(c, handle ? files.truncate(*handle, c.u64(1)) : -EBADF);
-  });
-  r.function("fsync", [&files](Call& c) {
-    auto handle = handleOf(c.i64(0));
-    answer(c, handle ? files.sync(*handle) : -EBADF);
-  });
   r.function("opendir", [&files, path](Call& c) {
     auto host = path(c, 0, false);
     auto info = host ? files.info(*host) : std::nullopt;
@@ -298,14 +187,14 @@ void installFiles(Runtime& r, platform::Files& files, const AndroidPaths& paths,
       c.returns(std::uint64_t{0});
       return;
     }
-    auto& d = *found->second;
-    const auto& entry = d.entries[d.next++];
-    d.entry.fill(0);
-    put<std::uint16_t>(d.entry.data(), kDirentLength, static_cast<std::uint16_t>(kDirentSize));
-    d.entry.at(kDirentType) = entry.directory ? kTypeFolder : kTypeFile;
-    std::memcpy(d.entry.data() + kDirentName, entry.name.data(),
+    auto& dir = *found->second;
+    const auto& entry = dir.entries[dir.next++];
+    dir.entry.fill(0);
+    put<std::uint16_t>(dir.entry.data(), kDirentLength, static_cast<std::uint16_t>(kDirentSize));
+    dir.entry.at(kDirentType) = entry.directory ? kTypeFolder : kTypeFile;
+    std::memcpy(dir.entry.data() + kDirentName, entry.name.data(),
                 std::min(entry.name.size(), kNameMax));
-    c.returns(d.entry.data());
+    c.returns(dir.entry.data());
   });
   r.function("closedir", [](Call& c) {
     std::lock_guard guard(state().lock);
@@ -317,6 +206,12 @@ void installFiles(Runtime& r, platform::Files& files, const AndroidPaths& paths,
     r.function(name, [](Call& c) { c.returns(std::uint64_t{0}); });
   }
   r.function("fcntl", [](Call& c) { c.returns(std::uint64_t{0}); });
+  r.function("pipe", [&d](Call& c) {
+    auto [reader, writer] = d.pipe();
+    c.pointer<std::int32_t>(0)[0] = static_cast<std::int32_t>(reader);
+    c.pointer<std::int32_t>(0)[1] = static_cast<std::int32_t>(writer);
+    c.returns(std::uint64_t{0});
+  });
   r.function("readlink", [](Call& c) { fail(c, -EINVAL); });
   r.function("link", [](Call& c) { fail(c, -EPERM); });
   r.function("symlink", [](Call& c) { fail(c, -EPERM); });
@@ -325,6 +220,7 @@ void installFiles(Runtime& r, platform::Files& files, const AndroidPaths& paths,
     std::strncpy(c.pointer<char>(0), "/", c.u64(1));
     c.returns(c.u64(0));
   });
+  return d;
 }
 
 }  // namespace rr3::engine::libc

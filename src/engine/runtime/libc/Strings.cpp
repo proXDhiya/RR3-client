@@ -1,10 +1,12 @@
 // string.h and its _chk variants, ctype.h, number conversions, wide strings: the host's C library
 // does the same work, and guest pointers are host pointers.
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
+#include <vector>
 
 #include "engine/runtime/libc/Families.h"
 
@@ -18,6 +20,11 @@ bool fits(Call& call, std::uint64_t length, std::uint64_t destinationSize, const
     return false;
   }
   return true;
+}
+
+std::uint32_t& randomState() {
+  static std::uint32_t seed = 1;
+  return seed;
 }
 
 }  // namespace
@@ -173,6 +180,44 @@ void installStrings(Runtime& r) {
              [](Call& c) { c.returnsDouble(std::strtod(c.text(0), c.pointer<char*>(1))); });
   r.function("strtof",
              [](Call& c) { c.returnsFloat(std::strtof(c.text(0), c.pointer<char*>(1))); });
+
+  // qsort: the elements are sorted in a copy, the game's comparator called for each comparison
+  r.function("qsort", [](Call& c) {
+    auto* base = c.pointer<std::uint8_t>(0);
+    auto count = c.u64(1);
+    auto size = c.u64(2);
+    auto compare = c.u64(3);
+    if (count < 2 || size == 0) {
+      return;
+    }
+    std::vector<std::vector<std::uint8_t>> items(count);
+    for (std::uint64_t i = 0; i < count; ++i) {
+      items[i].assign(base + i * size, base + (i + 1) * size);
+    }
+    bool failed = false;
+    std::stable_sort(items.begin(), items.end(), [&](const auto& a, const auto& b) {
+      if (failed) {
+        return false;
+      }
+      auto order = c.callGuest(compare, {reinterpret_cast<std::uint64_t>(a.data()),
+                                         reinterpret_cast<std::uint64_t>(b.data())});
+      failed = !order.has_value();
+      return !failed && static_cast<std::int32_t>(*order) < 0;
+    });
+    if (failed) {
+      return;  // the comparator stopped the game: its reason stands
+    }
+    for (std::uint64_t i = 0; i < count; ++i) {
+      std::memcpy(base + i * size, items[i].data(), size);
+    }
+  });
+  // rand: a fixed generator, so two runs of the game see the same sequence from one seed
+  r.function("srand", [](Call& c) { randomState() = c.u32(0); });
+  r.function("rand", [](Call& c) {
+    auto& seed = randomState();
+    seed = seed * 1103515245U + 12345U;  // NOLINT(cppcoreguidelines-avoid-magic-numbers)
+    c.returns(std::uint64_t{(seed >> 16U) & 0x7FFFU});
+  });
 
   // wide strings: Android's wchar_t is 32 bits, as the host's on Linux
   static_assert(sizeof(wchar_t) == 4, "Android's wchar_t is 4 bytes");

@@ -1,5 +1,7 @@
 #include "engine/runtime/Android.h"
 
+#include "engine/runtime/libc/Descriptors.h"
+
 namespace rr3::engine {
 
 std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, platform::Files& files,
@@ -18,7 +20,9 @@ std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, platform::File
   libc::installSignals(*runtime);
   libc::installJumps(*runtime);
   libc::installScan(*runtime);
-  libc::installFiles(*runtime, files, paths, log);
+  libc::installAddresses(*runtime);
+  auto& descriptors = libc::installFiles(*runtime, files, paths, log);
+  libc::installStdio(*runtime, descriptors, memory);
   return runtime;
 }
 

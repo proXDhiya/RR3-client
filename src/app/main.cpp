@@ -9,6 +9,7 @@
 #include <iostream>
 #include <span>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include "engine/application/LoadGame.h"
@@ -82,7 +83,8 @@ int startGame(const std::filesystem::path& folder, bool trace) {
   };
   if (trace) {
     runtime->trace([](const std::string& name) {
-      std::cerr << "call " << name << '\n' << std::flush;
+      std::cerr << "call " << name << " thread " << std::this_thread::get_id() << '\n'
+                << std::flush;
     });
   }
   rr3::engine::StartGame start(*memory, source, *runtime);
@@ -91,6 +93,10 @@ int startGame(const std::filesystem::path& folder, bool trace) {
             << "\n";
   if (!report.stoppedIn.empty()) {
     std::cout << "stopped in " << report.stoppedIn << ": " << report.reason << "\n";
+    for (const auto& name : report.game.order) {
+      const auto& library = report.game.libraries.at(name);
+      std::cout << "  " << name << " at " << library.base << ", " << library.size << " bytes\n";
+    }
   }
   for (const auto& error : report.game.errors) {
     std::cout << "error: " << error << "\n";

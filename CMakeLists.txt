@@ -59,6 +59,8 @@ add_library(rr3-engine STATIC
   src/engine/runtime/Android.cpp
   src/engine/runtime/AndroidPaths.cpp
   src/engine/runtime/libc/Files.cpp
+  src/engine/runtime/libc/Descriptors.cpp
+  src/engine/runtime/libc/Stdio.cpp
   src/engine/runtime/libc/Strings.cpp
   src/engine/runtime/libc/Memory.cpp
   src/engine/runtime/libc/Math.cpp
@@ -72,6 +74,7 @@ add_library(rr3-engine STATIC
   src/engine/runtime/libc/Signals.cpp
   src/engine/runtime/libc/Jumps.cpp
   src/engine/runtime/libc/Scan.cpp
+  src/engine/runtime/libc/Addresses.cpp
   src/engine/application/LoadGame.cpp
   src/engine/application/StartGame.cpp)
 target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})

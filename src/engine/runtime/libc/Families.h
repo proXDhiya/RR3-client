@@ -21,9 +21,14 @@ void installStartup(Runtime& runtime, const LogSink& log);
 void installFormat(Runtime& runtime);
 
 // files, folders and descriptors, through the Android paths and the platform's files.
-void installFiles(Runtime& runtime, platform::Files& files, const AndroidPaths& paths,
-                  const LogSink& log);
+class Descriptors;
+Descriptors& installFiles(Runtime& runtime, platform::Files& files, const AndroidPaths& paths,
+                          const LogSink& log);
+// fopen and the rest of stdio, on the descriptors.
+void installStdio(Runtime& runtime, Descriptors& descriptors, platform::Memory& memory);
 
+// inet_pton, inet_ntop, inet_addr.
+void installAddresses(Runtime& runtime);
 // sscanf and vsscanf.
 void installScan(Runtime& runtime);
 // setjmp, longjmp and their sig variants.
