@@ -1,0 +1,73 @@
+// Task 3, engine: the Java side the game's libraries talk to through JNI.
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstring>
+
+#include "engine/jni/Java.h"
+#include "engine/jni/Jni.h"
+#include "engine/jni/classes/Classes.h"
+#include "engine/runtime/Android.h"
+
+namespace rr3::engine::jni {
+namespace {
+
+TEST(Signature, ParsesParametersAndResult) {
+  auto s = Signature::parse("(ILjava/lang/String;[F[[Ljava/lang/Object;JD)Z");
+  EXPECT_EQ(s.parameters, (std::vector<std::string>{"I", "Ljava/lang/String;", "[F",
+                                                    "[[Ljava/lang/Object;", "J", "D"}));
+  EXPECT_EQ(s.result, "Z");
+  EXPECT_TRUE(Signature::parse("()V").parameters.empty());
+  EXPECT_EQ(Signature::parse("()V").result, "V");
+}
+
+TEST(Java, ObjectsClassesAndStrings) {
+  std::vector<std::string> logged;
+  Vm vm([&logged](const std::string& text) { logged.push_back(text); });
+  installLanguage(vm);
+  auto cls = vm.classHandle("com/example/Thing");
+  EXPECT_EQ(vm.classHandle("com/example/Thing"), cls) << "one handle per class";
+  EXPECT_EQ(vm.className(cls), "com/example/Thing");
+  auto text = vm.string("héllo");
+  EXPECT_EQ(vm.text(text), "héllo");
+  vm.superclass("com/example/Thing", "com/example/Base");
+  auto thing = vm.make({"com/example/Thing", {}, {}});
+  EXPECT_TRUE(vm.isInstance(thing, "com/example/Base"));
+  EXPECT_TRUE(vm.isInstance(thing, "java/lang/Object"));
+  EXPECT_FALSE(vm.isInstance(thing, "com/example/Other"));
+
+  const auto* loadClass =
+      vm.find("java/lang/ClassLoader", "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+  ASSERT_NE(loadClass, nullptr);
+  std::array<Value, 1> name{Value::handle(vm.string("com.example.Thing"))};
+  EXPECT_EQ((*loadClass)(vm, 0, name).bits, cls) << "dots become slashes";
+
+  vm.unknown("com/example/Thing", "missing", "()V");
+  vm.unknown("com/example/Thing", "missing", "()V");
+  EXPECT_EQ(logged.size(), 1U) << "a missing method is reported once";
+}
+
+TEST(Jni, TheTablesPointToTheRuntime) {
+  auto memory = platform::memory();
+  auto files = platform::files();
+  AndroidPaths paths{
+      {std::filesystem::temp_directory_path(), std::filesystem::temp_directory_path()}};
+  auto runtime =
+      androidRuntime(*memory, *files, paths, [](int, const std::string&, const std::string&) {});
+  Vm vm([](const std::string&) {});
+  Jni jni(*runtime, *memory, vm);
+
+  std::uint64_t envTable = 0;
+  std::memcpy(&envTable, reinterpret_cast<const void*>(jni.env()), 8);  // NOLINT
+  std::uint64_t findClass = 0;
+  std::memcpy(&findClass, reinterpret_cast<const void*>(envTable + 6 * 8), 8);  // NOLINT
+  EXPECT_EQ(findClass, runtime->resolve("JNI.FindClass"));
+  std::uint64_t vmTable = 0;
+  std::memcpy(&vmTable, reinterpret_cast<const void*>(jni.javaVm()), 8);  // NOLINT
+  std::uint64_t getEnv = 0;
+  std::memcpy(&getEnv, reinterpret_cast<const void*>(vmTable + 6 * 8), 8);  // NOLINT
+  EXPECT_EQ(getEnv, runtime->resolve("JNI.VM.GetEnv"));
+}
+
+}  // namespace
+}  // namespace rr3::engine::jni

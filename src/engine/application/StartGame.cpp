@@ -1,13 +1,15 @@
 #include "engine/application/StartGame.h"
 
+#include <array>
 #include <cstring>
 
 #include "engine/runtime/libc/Families.h"
 
 namespace rr3::engine {
 
-StartGame::StartGame(platform::Memory& memory, LibrarySource source, Runtime& runtime)
-    : memory_(memory), source_(std::move(source)), runtime_(runtime) {
+StartGame::StartGame(platform::Memory& memory, LibrarySource source, Runtime& runtime,
+                     std::uint64_t javaVm)
+    : memory_(memory), source_(std::move(source)), runtime_(runtime), javaVm_(javaVm) {
   stack_ = memory_.allocate(kStackSize);
   threadBlock_ = memory_.allocate(kThreadBlockSize);
   // Android's thread block: slot 0 points to itself
@@ -32,16 +34,27 @@ StartReport StartGame::run(const std::string& library) {
   for (const auto& name : report.game.order) {
     report.initializers += report.game.libraries.at(name).initializers.size();
   }
-  // the initializers' arguments: (argc, argv, envp), as Android's linker passes them
-  const std::uint64_t noArguments[] = {0, 0, 0};  // NOLINT(modernize-avoid-c-arrays)
+  // as Android loads a library: its initializers (argc, argv, envp), then JNI_OnLoad(vm, NULL)
+  const std::array<std::uint64_t, 3> noArguments = {0, 0, 0};
   for (const auto& name : report.game.order) {
-    for (auto initializer : report.game.libraries.at(name).initializers) {
+    const auto& library = report.game.libraries.at(name);
+    for (auto initializer : library.initializers) {
       if (!cpu_->call(initializer, noArguments, stack_ + kStackSize).has_value()) {
         report.stoppedIn = name;
         report.reason = cpu_->error();
         return report;
       }
       ++report.initializersRun;
+    }
+    auto onLoad = library.exports.find("JNI_OnLoad");
+    if (onLoad != library.exports.end()) {
+      const std::array<std::uint64_t, 2> arguments = {javaVm_, 0};
+      if (!cpu_->call(onLoad->second, arguments, stack_ + kStackSize).has_value()) {
+        report.stoppedIn = name + " (JNI_OnLoad)";
+        report.reason = cpu_->error();
+        return report;
+      }
+      report.javaLoaded.push_back(name);
     }
   }
   return report;

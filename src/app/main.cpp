@@ -14,6 +14,9 @@
 
 #include "engine/application/LoadGame.h"
 #include "engine/application/StartGame.h"
+#include "engine/jni/Java.h"
+#include "engine/jni/Jni.h"
+#include "engine/jni/classes/Classes.h"
 #include "engine/runtime/Android.h"
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/FolderGame.h"
@@ -87,10 +90,17 @@ int startGame(const std::filesystem::path& folder, bool trace) {
                 << std::flush;
     });
   }
-  rr3::engine::StartGame start(*memory, source, *runtime);
+  rr3::engine::jni::Vm java(
+      [](const std::string& text) { std::cout << "[java] " << text << "\n"; });
+  rr3::engine::jni::installLanguage(java);
+  rr3::engine::jni::Jni jni(*runtime, *memory, java);
+  rr3::engine::StartGame start(*memory, source, *runtime, jni.javaVm());
   auto report = start.run(std::string(kGameLibrary));
   std::cout << "initializers run: " << report.initializersRun << " of " << report.initializers
             << "\n";
+  for (const auto& name : report.javaLoaded) {
+    std::cout << "JNI_OnLoad of " << name << " ran\n";
+  }
   if (!report.stoppedIn.empty()) {
     std::cout << "stopped in " << report.stoppedIn << ": " << report.reason << "\n";
     for (const auto& name : report.game.order) {

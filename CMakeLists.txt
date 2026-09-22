@@ -75,6 +75,9 @@ add_library(rr3-engine STATIC
   src/engine/runtime/libc/Jumps.cpp
   src/engine/runtime/libc/Scan.cpp
   src/engine/runtime/libc/Addresses.cpp
+  src/engine/jni/Java.cpp
+  src/engine/jni/Jni.cpp
+  src/engine/jni/classes/Language.cpp
   src/engine/application/LoadGame.cpp
   src/engine/application/StartGame.cpp)
 target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})
@@ -94,7 +97,8 @@ add_executable(rr3-client-tests
   tests/gamefiles/TestApk.cpp
   tests/engine/EngineTest.cpp
   tests/engine/RuntimeTest.cpp
-  tests/engine/AndroidPathsTest.cpp)
+  tests/engine/AndroidPathsTest.cpp
+  tests/engine/JniTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE

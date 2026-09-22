@@ -16,13 +16,15 @@ struct StartReport {
   LoadedGame game;
   std::size_t initializersRun = 0;
   std::size_t initializers = 0;
-  std::string stoppedIn;  // the library whose initializer stopped, empty when all ran
-  std::string reason;     // why it stopped
+  std::vector<std::string> javaLoaded;  // the libraries whose JNI_OnLoad ran
+  std::string stoppedIn;                // the library whose initializer stopped, empty when all ran
+  std::string reason;                   // why it stopped
 };
 
 class StartGame {
  public:
-  StartGame(platform::Memory& memory, LibrarySource source, Runtime& runtime);
+  // javaVm: the JavaVM* each library's JNI_OnLoad gets
+  StartGame(platform::Memory& memory, LibrarySource source, Runtime& runtime, std::uint64_t javaVm);
   ~StartGame();
   StartGame(const StartGame&) = delete;
   StartGame& operator=(const StartGame&) = delete;
@@ -37,6 +39,7 @@ class StartGame {
   platform::Memory& memory_;
   LibrarySource source_;
   Runtime& runtime_;
+  std::uint64_t javaVm_;
   std::uintptr_t stack_ = 0;
   std::uintptr_t threadBlock_ = 0;
   std::unique_ptr<Cpu> cpu_;
