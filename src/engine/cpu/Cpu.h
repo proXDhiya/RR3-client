@@ -23,6 +23,7 @@ class Registers {
   virtual std::uint64_t v(int index) const = 0;
   virtual void setV(int index, std::uint64_t low) = 0;
   virtual std::uint64_t sp() const = 0;
+  virtual void setSp(std::uint64_t value) = 0;
   // Ends the guest call with this reason (an import the engine does not provide, a bad argument).
   virtual void stop(const std::string& reason) = 0;
   // Calls a guest function from inside a host function (pthread_once, qsort's comparator) and

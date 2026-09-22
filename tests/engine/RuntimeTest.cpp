@@ -18,7 +18,10 @@ class FakeRegisters final : public Registers {
   std::uint64_t pc() const override { return 0; }
   std::uint64_t v(int i) const override { return vs.at(static_cast<std::size_t>(i)); }
   void setV(int i, std::uint64_t value) override { vs.at(static_cast<std::size_t>(i)) = value; }
-  std::uint64_t sp() const override { return reinterpret_cast<std::uint64_t>(stack.data()); }
+  std::uint64_t sp() const override {
+    return stackPointer != 0 ? stackPointer : reinterpret_cast<std::uint64_t>(stack.data());
+  }
+  void setSp(std::uint64_t value) override { stackPointer = value; }
   void stop(const std::string& reason) override { stopped = reason; }
   std::optional<std::uint64_t> callGuest(std::uintptr_t, std::span<const std::uint64_t>) override {
     return std::nullopt;
@@ -32,6 +35,7 @@ class FakeRegisters final : public Registers {
   std::array<std::uint64_t, 32> vs{};
   std::array<std::uint64_t, 16> stack{};
   std::string stopped;
+  std::uint64_t stackPointer = 0;
 };
 
 std::uint64_t at(const void* pointer) { return reinterpret_cast<std::uint64_t>(pointer); }
@@ -40,8 +44,11 @@ class RuntimeTest : public ::testing::Test {
  protected:
   std::unique_ptr<platform::Memory> memory = platform::memory();
   std::vector<std::string> logged;
-  std::unique_ptr<Runtime> runtime =
-      androidRuntime(*memory, [this](int, const std::string& tag, const std::string& text) {
+  std::unique_ptr<platform::Files> files = platform::files();
+  AndroidPaths paths{{std::filesystem::temp_directory_path() / "rr3-no-game",
+                      std::filesystem::temp_directory_path() / "rr3-no-profile"}};
+  std::unique_ptr<Runtime> runtime = androidRuntime(
+      *memory, *files, paths, [this](int, const std::string& tag, const std::string& text) {
         logged.push_back(tag + ": " + text);
       });
   FakeRegisters r;
@@ -147,6 +154,48 @@ TEST_F(RuntimeTest, FutexWaitTimesOutAndWakeWakes) {
   }
   waiter.join();
   EXPECT_EQ(woken, 1U);
+}
+
+TEST_F(RuntimeTest, LongjmpPutsBackWhatSetjmpKept) {
+  std::array<std::uint64_t, 32> buffer{};
+  r.xs[19] = 1919;
+  r.xs[30] = 0x3030;
+  r.stackPointer = 0x5000;
+  r.vs[8] = 88;
+  r.arguments(at(buffer.data()));
+  runtime->invoke("setjmp", r);
+  EXPECT_EQ(r.xs[0], 0U);
+
+  r.xs[19] = 0;
+  r.xs[30] = 0;
+  r.stackPointer = 0x9000;
+  r.vs[8] = 0;
+  r.arguments(at(buffer.data()), 0);
+  runtime->invoke("longjmp", r);
+  EXPECT_EQ(r.xs[0], 1U) << "longjmp(buffer, 0) answers 1";
+  EXPECT_EQ(r.xs[19], 1919U);
+  EXPECT_EQ(r.xs[30], 0x3030U);
+  EXPECT_EQ(r.stackPointer, 0x5000U);
+  EXPECT_EQ(r.vs[8], 88U);
+}
+
+TEST_F(RuntimeTest, SscanfReadsNumbersAndWords) {
+  std::int32_t level = 0;
+  double gold = 0;
+  std::array<char, 16> name{};
+  std::array<char, 16> rest{};
+  r.arguments(at("lvl 12 gold 3.5 Driver x,y"), at("lvl %d gold %lf %15s %[^,]"), at(&level),
+              at(&gold), at(name.data()), at(rest.data()));
+  runtime->invoke("sscanf", r);
+  EXPECT_EQ(r.xs[0], 4U);
+  EXPECT_EQ(level, 12);
+  EXPECT_DOUBLE_EQ(gold, 3.5);
+  EXPECT_STREQ(name.data(), "Driver");
+  EXPECT_STREQ(rest.data(), "x");
+
+  r.arguments(at(""), at("%d"), at(&level));
+  runtime->invoke("sscanf", r);
+  EXPECT_EQ(r.xs[0], static_cast<std::uint64_t>(-1)) << "EOF before the first conversion";
 }
 
 TEST_F(RuntimeTest, AMissingImportStopsWithItsName) {

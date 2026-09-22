@@ -8,6 +8,8 @@
 
 namespace rr3::engine {
 
-std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, const libc::LogSink& log);
+// The memory, files and paths outlive the runtime.
+std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, platform::Files& files,
+                                        const AndroidPaths& paths, const libc::LogSink& log);
 
 }  // namespace rr3::engine

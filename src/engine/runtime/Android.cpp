@@ -2,7 +2,8 @@
 
 namespace rr3::engine {
 
-std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, const libc::LogSink& log) {
+std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, platform::Files& files,
+                                        const AndroidPaths& paths, const libc::LogSink& log) {
   auto runtime = std::make_unique<Runtime>(memory);
   libc::installStrings(*runtime);
   libc::installMemory(*runtime);
@@ -12,6 +13,12 @@ std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, const libc::Lo
   libc::installThreads(*runtime, memory);
   libc::installSyscalls(*runtime);
   libc::installLocale(*runtime);
+  libc::installProcess(*runtime, memory);
+  libc::installTime(*runtime);
+  libc::installSignals(*runtime);
+  libc::installJumps(*runtime);
+  libc::installScan(*runtime);
+  libc::installFiles(*runtime, files, paths, log);
   return runtime;
 }
 

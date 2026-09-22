@@ -47,6 +47,9 @@ class VaList final : public Arguments {
   std::int32_t vectorOffset_;
 };
 
+// The number of conversions sscanf stores from this text, or -1 at the end of the text.
+std::int64_t scan(const char* text, const char* format, Arguments& arguments);
+
 // The text printf would write for this format and these arguments.
 std::string format(const char* text, Arguments& arguments);
 

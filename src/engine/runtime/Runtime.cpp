@@ -75,6 +75,9 @@ void Runtime::svc(std::uint32_t number, Registers& registers) {
       name = names_[number];
     }
   }
+  if (trace_) {
+    trace_(name);
+  }
   if (host == nullptr) {
     {
       std::lock_guard guard(lock_);

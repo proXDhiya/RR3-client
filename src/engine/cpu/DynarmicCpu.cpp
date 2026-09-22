@@ -2,7 +2,9 @@
 #include <dynarmic/interface/A64/config.h>
 #include <dynarmic/interface/exclusive_monitor.h>
 
+#include <array>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <thread>
 
@@ -20,6 +22,14 @@ constexpr std::uint32_t kCtr = 0x8444C004;        // cache line sizes of a phone
 constexpr std::uint64_t kCounterHz = 19'200'000;  // the timer frequency of phones
 constexpr int kMaxArguments = 8;
 constexpr int kLinkRegister = 30;
+// "mrs xT, <register>" without its target register, and what they read
+constexpr std::uint32_t kRegisterMask = 31;
+constexpr int kZeroRegister = 31;
+constexpr std::uint32_t kReadVirtualCounter = 0xD53BE040;    // cntvct_el0
+constexpr std::uint32_t kReadPhysicalCounter = 0xD53BE020;   // cntpct_el0
+constexpr std::uint32_t kReadCounterFrequency = 0xD53BE000;  // cntfrq_el0
+constexpr std::uint32_t kReadMainId = 0xD5380000;            // midr_el1
+constexpr std::uint64_t kMainId = 0x410FD083;                // an ARM Cortex-A72, as phones had
 // what a nested call leaves free below the caller's stack pointer
 constexpr std::uint64_t kRedZone = 512;
 
@@ -132,7 +142,7 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
 
   // ---- dynarmic callbacks
   std::optional<std::uint32_t> MemoryReadCode(std::uint64_t address) override {
-    if (address < kLowestAddress) {
+    if (address < kLowestAddress || !memory_.owns(address, sizeof(std::uint32_t))) {
       halt("jump to address " + std::to_string(address));
       return svcInstruction(kReturn);
     }
@@ -171,8 +181,36 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
     Uint128 expected = (static_cast<Uint128>(e[1]) << 64U) | e[0];  // NOLINT
     return exchange(a, value, expected);
   }
-  void InterpreterFallback(std::uint64_t pc, std::size_t) override {
-    halt("instruction dynarmic cannot run at " + std::to_string(pc));
+  // The system-register reads dynarmic leaves to its host: the timer, its frequency, the CPU's id.
+  void InterpreterFallback(std::uint64_t pc, std::size_t count) override {
+    auto instruction = read<std::uint32_t>(pc);
+    auto target = static_cast<int>(instruction & kRegisterMask);
+    std::optional<std::uint64_t> value;
+    switch (instruction & ~kRegisterMask) {
+      case kReadVirtualCounter:
+      case kReadPhysicalCounter:
+        value = GetCNTPCT();
+        break;
+      case kReadCounterFrequency:
+        value = kCounterHz;
+        break;
+      case kReadMainId:
+        value = kMainId;
+        break;
+      default:
+        break;
+    }
+    if (count != 1 || !value.has_value()) {
+      std::array<char, 16> hex{};
+      (void)std::snprintf(hex.data(), hex.size(), "%08x", instruction);
+      halt("instruction " + std::string(hex.data()) + " that dynarmic cannot run at " +
+           std::to_string(pc));
+      return;
+    }
+    if (target != kZeroRegister) {
+      jit_->SetRegister(static_cast<std::size_t>(target), *value);
+    }
+    jit_->SetPC(pc + 4);
   }
   void CallSVC(std::uint32_t number) override {
     if (number == kReturn) {
@@ -217,7 +255,12 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
     jit_->SetVector(static_cast<std::size_t>(index), {low, 0});
   }
   std::uint64_t sp() const override { return jit_->GetSP(); }
-  void stop(const std::string& reason) override { DynarmicCpu::halt(reason); }
+  void setSp(std::uint64_t value) override { jit_->SetSP(value); }
+  // from a host function: its thunk's "ret" goes to the end of the call, not back into the game
+  void stop(const std::string& reason) override {
+    jit_->SetRegister(kLinkRegister, trampoline_);
+    halt(reason);
+  }
   std::optional<std::uint64_t> callGuest(std::uintptr_t function,
                                          std::span<const std::uint64_t> arguments) override {
     // a second JIT: this one is inside its Run, which cannot be entered again

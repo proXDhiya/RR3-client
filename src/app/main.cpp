@@ -4,17 +4,21 @@
 //   the
 //                                    imports the engine does not provide yet.
 // Exit code 0: done. 1: the game data is incomplete or a library failed to load. 2: wrong use.
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include "engine/application/LoadGame.h"
 #include "engine/application/StartGame.h"
 #include "engine/runtime/Android.h"
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/FolderGame.h"
+#include "platform/Files.h"
 #include "platform/Memory.h"
+#include "platform/Platform.h"
 
 namespace {
 
@@ -56,7 +60,7 @@ int loadGame(const std::filesystem::path& folder) {
   return loaded.errors.empty() ? 0 : 1;
 }
 
-int startGame(const std::filesystem::path& folder) {
+int startGame(const std::filesystem::path& folder, bool trace) {
   rr3::gamefiles::FolderGame game(folder);
   auto check = rr3::gamefiles::CheckGame(game).run();
   if (!check.complete()) {
@@ -64,13 +68,23 @@ int startGame(const std::filesystem::path& folder) {
     return 1;
   }
   auto memory = rr3::platform::memory();
+  auto files = rr3::platform::files();
+  // a test profile: the real profiles come with task 5
+  auto profile = rr3::platform::current()->folders().data / "profiles" / "test";
+  std::filesystem::create_directories(profile);
+  rr3::engine::AndroidPaths paths({folder / "files", profile});
   auto runtime = rr3::engine::androidRuntime(
-      *memory, [](int priority, const std::string& tag, const std::string& text) {
+      *memory, *files, paths, [](int priority, const std::string& tag, const std::string& text) {
         std::cout << "[game " << priority << " " << tag << "] " << text << "\n";
       });
   auto source = [&game](const std::string& name) {
     return game.apkEntry(std::string(kLibraryFolder) + name);
   };
+  if (trace) {
+    runtime->trace([](const std::string& name) {
+      std::cerr << "call " << name << '\n' << std::flush;
+    });
+  }
   rr3::engine::StartGame start(*memory, source, *runtime);
   auto report = start.run(std::string(kGameLibrary));
   std::cout << "initializers run: " << report.initializersRun << " of " << report.initializers
@@ -81,18 +95,24 @@ int startGame(const std::filesystem::path& folder) {
   for (const auto& error : report.game.errors) {
     std::cout << "error: " << error << "\n";
   }
-  return report.stoppedIn.empty() && report.game.errors.empty() ? 0 : 1;
+  // the game's own threads still run: end the process now, as Android ends a stopped app, rather
+  // than tear down the runtime under them
+  std::cout.flush();
+  std::cerr.flush();
+  std::_Exit(report.stoppedIn.empty() && report.game.errors.empty() ? 0 : 1);
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::span<char*> args(argv, static_cast<std::size_t>(argc));
+  std::span<char*> all(argv, static_cast<std::size_t>(argc));
+  std::vector<std::string_view> args(all.begin(), all.end());
+  bool trace = std::erase(args, std::string_view("--trace")) > 0;
   if (args.size() < 2 || args.size() > 3) {
-    std::cerr << "usage: rr3-client check-game|load-game|start-game [folder]\n";
+    std::cerr << "usage: rr3-client check-game|load-game|start-game [--trace] [folder]\n";
     return 2;
   }
-  std::string_view command(args[1]);
+  auto command = args[1];
   auto folder = args.size() == 3 ? std::filesystem::path(args[2]) : std::filesystem::path("game");
   if (command == "check-game") {
     return checkGame(folder);
@@ -101,8 +121,8 @@ int main(int argc, char** argv) {
     return loadGame(folder);
   }
   if (command == "start-game") {
-    return startGame(folder);
+    return startGame(folder, trace);
   }
-  std::cerr << "usage: rr3-client check-game|load-game|start-game [folder]\n";
+  std::cerr << "usage: rr3-client check-game|load-game|start-game [--trace] [folder]\n";
   return 2;
 }

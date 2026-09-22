@@ -4,7 +4,9 @@
 #include <functional>
 #include <string>
 
+#include "engine/runtime/AndroidPaths.h"
 #include "engine/runtime/Runtime.h"
+#include "platform/Files.h"
 
 namespace rr3::engine::libc {
 
@@ -17,6 +19,21 @@ using LogSink = std::function<void(int priority, const std::string& tag, const s
 // atexit, stack protector, abort, errno, auxv, sysconf, properties, ctype table, Android's log
 void installStartup(Runtime& runtime, const LogSink& log);
 void installFormat(Runtime& runtime);
+
+// files, folders and descriptors, through the Android paths and the platform's files.
+void installFiles(Runtime& runtime, platform::Files& files, const AndroidPaths& paths,
+                  const LogSink& log);
+
+// sscanf and vsscanf.
+void installScan(Runtime& runtime);
+// setjmp, longjmp and their sig variants.
+void installJumps(Runtime& runtime);
+// signal sets and handlers (never delivered).
+void installSignals(Runtime& runtime);
+// process identity, signals, anonymous mmap.
+void installProcess(Runtime& runtime, platform::Memory& memory);
+// clocks, sleeps, calendar time.
+void installTime(Runtime& runtime);
 
 // newlocale and the *_l functions, UTF-8 multibyte conversions, strftime.
 void installLocale(Runtime& runtime);

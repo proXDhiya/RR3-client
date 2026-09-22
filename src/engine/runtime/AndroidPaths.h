@@ -1,0 +1,37 @@
+// Where the game's Android paths are on the host. The game sees two folders of its own:
+//   internal  /data/data/<package>/...  (also /data/user/0/<package>/...)  -> the profile's folder
+//   external  /storage/emulated/0/Android/data/<package>/files/... (and /sdcard/...)
+//             -> read from the overlay of the profile, else from the game data; written to the
+//             overlay
+// Every other path is not there for the game. A path that climbs out of its folder with ".." is
+// refused, so the game never reaches a host file outside these folders.
+#pragma once
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace rr3::engine {
+
+struct AndroidFolders {
+  std::filesystem::path gameData;  // game/files: read only
+  std::filesystem::path profile;   // the profile's own files: internal, and the overlay
+};
+
+class AndroidPaths {
+ public:
+  explicit AndroidPaths(AndroidFolders folders) : folders_(std::move(folders)) {}
+
+  // The host path of a guest path, for reading or for writing, or nothing.
+  std::optional<std::filesystem::path> host(std::string_view guest, bool forWriting) const;
+
+  const AndroidFolders& folders() const { return folders_; }
+
+  static constexpr std::string_view kPackage = "com.ea.games.r3_row";
+
+ private:
+  AndroidFolders folders_;
+};
+
+}  // namespace rr3::engine

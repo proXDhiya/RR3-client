@@ -34,7 +34,8 @@ FetchContent_MakeAvailable(dynarmic googletest)
 set(RR3_WARNINGS -Wall -Wextra -Wpedantic -Werror)
 
 # platform: everything that depends on the operating system, one implementation per system
-add_library(rr3-platform STATIC src/platform/linux/LinuxPlatform.cpp src/platform/linux/LinuxMemory.cpp)
+add_library(rr3-platform STATIC
+  src/platform/linux/LinuxPlatform.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxFiles.cpp)
 target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-platform PUBLIC src)
 
@@ -56,6 +57,8 @@ add_library(rr3-engine STATIC
   src/engine/cpu/DynarmicCpu.cpp
   src/engine/runtime/Runtime.cpp
   src/engine/runtime/Android.cpp
+  src/engine/runtime/AndroidPaths.cpp
+  src/engine/runtime/libc/Files.cpp
   src/engine/runtime/libc/Strings.cpp
   src/engine/runtime/libc/Memory.cpp
   src/engine/runtime/libc/Math.cpp
@@ -64,6 +67,11 @@ add_library(rr3-engine STATIC
   src/engine/runtime/libc/Threads.cpp
   src/engine/runtime/libc/Syscalls.cpp
   src/engine/runtime/libc/Locale.cpp
+  src/engine/runtime/libc/Process.cpp
+  src/engine/runtime/libc/Time.cpp
+  src/engine/runtime/libc/Signals.cpp
+  src/engine/runtime/libc/Jumps.cpp
+  src/engine/runtime/libc/Scan.cpp
   src/engine/application/LoadGame.cpp
   src/engine/application/StartGame.cpp)
 target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})
@@ -82,7 +90,8 @@ add_executable(rr3-client-tests
   tests/gamefiles/GameCheckTest.cpp
   tests/gamefiles/TestApk.cpp
   tests/engine/EngineTest.cpp
-  tests/engine/RuntimeTest.cpp)
+  tests/engine/RuntimeTest.cpp
+  tests/engine/AndroidPathsTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE

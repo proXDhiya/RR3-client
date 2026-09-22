@@ -73,6 +73,9 @@ class Runtime final : public SvcHandler {
   // the runtime does not provide it.
   bool invoke(const std::string& name, Registers& registers);
 
+  // Every call of an import, by name, as it is made: a diagnostic for the logs. Empty: no trace.
+  void trace(std::function<void(const std::string&)> sink) { trace_ = std::move(sink); }
+
   // The names the game called that the runtime does not provide, in the order of their first call.
   std::vector<std::string> missingCalls() const;
 
@@ -93,6 +96,7 @@ class Runtime final : public SvcHandler {
   std::vector<const HostFunction*> handlers_;  // by thunk number, null when missing
   std::vector<std::string> missing_;
   std::set<std::string> missingSeen_;
+  std::function<void(const std::string&)> trace_;
 };
 
 }  // namespace rr3::engine
