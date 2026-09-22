@@ -112,6 +112,15 @@ void installStrings(Runtime& r) {
   r.function("strpbrk", [](Call& c) { c.returns(std::strpbrk(c.text(0), c.text(1))); });
   r.function("strspn", [](Call& c) { c.returns(std::strspn(c.text(0), c.text(1))); });
   r.function("strcspn", [](Call& c) { c.returns(std::strcspn(c.text(0), c.text(1))); });
+  // strerror: Linux's texts, which are Android's
+  r.function("strerror",
+             [](Call& c) { c.returns(std::strerror(c.i32(0))); });  // NOLINT(concurrency-mt-unsafe)
+  r.function("strerror_r", [](Call& c) {
+    std::strncpy(c.pointer<char>(1), std::strerror(c.i32(0)),
+                 c.u64(2));  // NOLINT(concurrency-mt-unsafe)
+    if (c.u64(2) > 0) c.pointer<char>(1)[c.u64(2) - 1] = '\0';
+    c.returns(std::uint64_t{0});
+  });
   r.function("strdup", [](Call& c) { c.returns(strdup(c.text(0))); });
   r.function("strtok",
              [](Call& c) { c.returns(std::strtok(c.pointer<char>(0), c.text(1))); });  // NOLINT

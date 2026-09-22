@@ -6,7 +6,9 @@
 // Exit code 0: done. 1: the game data is incomplete or a library failed to load. 2: wrong use.
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <random>
 #include <span>
 #include <string_view>
 #include <thread>
@@ -34,6 +36,7 @@ int checkGame(const std::filesystem::path& folder) {
 }
 
 constexpr std::string_view kGameLibrary = "libRealRacing3.so";
+constexpr std::string_view kActivity = "com/firemint/realracing/MainActivity";
 constexpr std::string_view kLibraryFolder = "lib/arm64-v8a/";
 
 int loadGame(const std::filesystem::path& folder) {
@@ -62,6 +65,24 @@ int loadGame(const std::filesystem::path& folder) {
     std::cout << "error: " << error << "\n";
   }
   return loaded.errors.empty() ? 0 : 1;
+}
+
+// a random id for the game's "device", made once and kept in the profile
+std::string deviceId(const std::filesystem::path& profile) {
+  auto file = profile / "device-id";
+  std::ifstream in(file);
+  std::string id;
+  if (in >> id && id.size() == 16) {
+    return id;
+  }
+  std::random_device random;
+  std::string hex = "0123456789abcdef";
+  id.clear();
+  for (int i = 0; i < 16; ++i) {
+    id.push_back(hex[random() % hex.size()]);
+  }
+  std::ofstream(file) << id << "\n";
+  return id;
 }
 
 int startGame(const std::filesystem::path& folder, bool trace) {
@@ -93,6 +114,7 @@ int startGame(const std::filesystem::path& folder, bool trace) {
   rr3::engine::jni::Vm java(
       [](const std::string& text) { std::cout << "[java] " << text << "\n"; });
   rr3::engine::jni::installLanguage(java);
+  rr3::engine::jni::installGame(java, {deviceId(profile), check.version->text()});
   rr3::engine::jni::Jni jni(*runtime, *memory, java);
   rr3::engine::StartGame start(*memory, source, *runtime, jni.javaVm());
   auto report = start.run(std::string(kGameLibrary));
@@ -111,11 +133,43 @@ int startGame(const std::filesystem::path& folder, bool trace) {
   for (const auto& error : report.game.errors) {
     std::cout << "error: " << error << "\n";
   }
+  bool started = report.stoppedIn.empty() && report.game.errors.empty();
+  if (started) {
+    // the game's activity, as Android starts it
+    std::uint64_t activity = java.make({std::string(kActivity), {}, {}});
+    jni.exports([&report](const std::string& symbol) -> std::uintptr_t {
+      for (const auto& [name, library] : report.game.libraries) {
+        auto found = library.exports.find(symbol);
+        if (found != library.exports.end()) return found->second;
+      }
+      return 0;
+    });
+    struct Step {
+      const char* name;
+      std::vector<std::uint64_t> arguments;
+    };
+    for (const auto& step : {Step{"SetRunningOnAndroidTv", {0}}, Step{"onCreateJNI", {}},
+                             Step{"onStartJNI", {}}, Step{"onResumeJNI", {}}}) {
+      auto native = jni.native(std::string(kActivity), step.name);
+      if (!native) {
+        std::cout << "the game has no native method " << step.name << "\n";
+        started = false;
+        break;
+      }
+      auto stopped = start.callNative(*native, jni.env(), activity, step.arguments);
+      if (!stopped.empty()) {
+        std::cout << "MainActivity." << step.name << " stopped: " << stopped << "\n";
+        started = false;
+        break;
+      }
+      std::cout << "MainActivity." << step.name << " ran\n";
+    }
+  }
   // the game's own threads still run: end the process now, as Android ends a stopped app, rather
   // than tear down the runtime under them
   std::cout.flush();
   std::cerr.flush();
-  std::_Exit(report.stoppedIn.empty() && report.game.errors.empty() ? 0 : 1);
+  std::_Exit(started ? 0 : 1);
 }
 
 }  // namespace

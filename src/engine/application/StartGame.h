@@ -3,6 +3,7 @@
 #pragma once
 
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,11 @@ class StartGame {
   StartGame& operator=(const StartGame&) = delete;
 
   StartReport run(const std::string& library);
+
+  // Calls a native method of the game on the main thread: (JNIEnv*, this or class, arguments).
+  // Empty when it returned, else why it stopped.
+  std::string callNative(std::uintptr_t function, std::uint64_t env, std::uint64_t self,
+                         std::span<const std::uint64_t> arguments);
 
   // The main guest thread's stack and thread block.
   static constexpr std::size_t kStackSize = std::size_t{8} * 1024 * 1024;

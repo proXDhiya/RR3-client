@@ -78,6 +78,7 @@ add_library(rr3-engine STATIC
   src/engine/jni/Java.cpp
   src/engine/jni/Jni.cpp
   src/engine/jni/classes/Language.cpp
+  src/engine/jni/classes/Game.cpp
   src/engine/application/LoadGame.cpp
   src/engine/application/StartGame.cpp)
 target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})

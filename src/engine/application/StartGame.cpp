@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstring>
+#include <vector>
 
 #include "engine/runtime/libc/Families.h"
 
@@ -24,6 +25,13 @@ StartGame::~StartGame() {
   cpu_.reset();
   memory_.release(stack_, kStackSize);
   memory_.release(threadBlock_, kThreadBlockSize);
+}
+
+std::string StartGame::callNative(std::uintptr_t function, std::uint64_t env, std::uint64_t self,
+                                  std::span<const std::uint64_t> arguments) {
+  std::vector<std::uint64_t> all = {env, self};
+  all.insert(all.end(), arguments.begin(), arguments.end());
+  return cpu_->call(function, all, stack_ + kStackSize).has_value() ? "" : cpu_->error();
 }
 
 StartReport StartGame::run(const std::string& library) {

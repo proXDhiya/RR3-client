@@ -43,8 +43,8 @@ constexpr std::size_t kCtypeSize = 257;
 
 // The system properties games read, with the values of a phone of the APK's time.
 std::string property(const std::string& name) {
-  if (name == "ro.build.version.sdk") return "29";
-  if (name == "ro.build.version.release") return "10";
+  if (name == "ro.build.version.sdk") return "33";
+  if (name == "ro.build.version.release") return "13";
   if (name == "ro.product.cpu.abi") return "arm64-v8a";
   return "";
 }
