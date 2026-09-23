@@ -28,7 +28,27 @@ FetchContent_Declare(googletest
   GIT_TAG v1.15.2
   SYSTEM)
 
+# SDL2: the game's window, its OpenGL ES context (through the system's EGL) and input, pinned
+set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+set(SDL_STATIC ON CACHE BOOL "" FORCE)
+set(SDL_TEST OFF CACHE BOOL "" FORCE)
+set(SDL2_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+FetchContent_Declare(sdl2
+  GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+  GIT_TAG release-2.30.9
+  SYSTEM)
+
 FetchContent_MakeAvailable(dynarmic googletest)
+
+# the window needs the X11 extension headers (README): without them the client builds without it
+find_path(RR3_XEXT_HEADER X11/extensions/Xext.h)
+if(RR3_XEXT_HEADER)
+  FetchContent_MakeAvailable(sdl2)
+  set(RR3_WINDOW ON)
+else()
+  message(WARNING "X11 extension headers missing: the client is built without its game window")
+  set(RR3_WINDOW OFF)
+endif()
 
 # the client's own code: every warning is an error (the fetched libraries keep their own flags)
 set(RR3_WARNINGS -Wall -Wextra -Wpedantic -Werror)
@@ -58,6 +78,7 @@ add_library(rr3-engine STATIC
   src/engine/runtime/Runtime.cpp
   src/engine/runtime/Android.cpp
   src/engine/runtime/AndroidPaths.cpp
+  src/engine/runtime/gles/Gles.cpp
   src/engine/runtime/libc/Files.cpp
   src/engine/runtime/libc/Descriptors.cpp
   src/engine/runtime/libc/Stdio.cpp
@@ -99,7 +120,8 @@ add_executable(rr3-client-tests
   tests/engine/EngineTest.cpp
   tests/engine/RuntimeTest.cpp
   tests/engine/AndroidPathsTest.cpp
-  tests/engine/JniTest.cpp)
+  tests/engine/JniTest.cpp
+  tests/engine/GlesTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE
