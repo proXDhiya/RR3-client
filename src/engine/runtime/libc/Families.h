@@ -2,7 +2,9 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <string>
+#include <vector>
 
 #include "engine/runtime/AndroidPaths.h"
 #include "engine/runtime/Runtime.h"
@@ -22,13 +24,23 @@ void installFormat(Runtime& runtime);
 
 // files, folders and descriptors, through the Android paths and the platform's files.
 class Descriptors;
-Descriptors& installFiles(Runtime& runtime, platform::Files& files, const AndroidPaths& paths,
-                          const LogSink& log);
+Descriptors& installFiles(Runtime& runtime, platform::Files& files, platform::Memory& memory,
+                          const AndroidPaths& paths, const LogSink& log);
 // fopen and the rest of stdio, on the descriptors.
 void installStdio(Runtime& runtime, Descriptors& descriptors, platform::Memory& memory);
 
 // inet_pton, inet_ntop, inet_addr.
 void installAddresses(Runtime& runtime);
+// A loaded library of the game, as the dynamic linker functions see it.
+struct GameLibrary {
+  std::string name;
+  std::uintptr_t base;
+  std::size_t size;
+  std::map<std::string, std::uintptr_t> exports;
+};
+// dlopen, dlsym, dladdr, dlerror, dl_iterate_phdr, over the game's loaded libraries.
+void installDynamic(Runtime& runtime, std::vector<GameLibrary> libraries);
+
 // sscanf and vsscanf.
 void installScan(Runtime& runtime);
 // setjmp, longjmp and their sig variants.

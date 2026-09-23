@@ -30,6 +30,9 @@ std::string prefix(std::string_view folder) {
 
 std::optional<std::filesystem::path> AndroidPaths::host(std::string_view guest,
                                                         bool forWriting) const {
+  if (guest == prefix("/data/app/") + "/base.apk") {
+    return forWriting || folders_.apk.empty() ? std::nullopt : std::optional(folders_.apk);
+  }
   for (const auto& internal : {prefix("/data/data/"), prefix("/data/user/0/")}) {
     if (auto relative = below(guest, internal)) {
       return folders_.profile / "internal" / *relative;

@@ -21,7 +21,7 @@ std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, platform::File
   libc::installJumps(*runtime);
   libc::installScan(*runtime);
   libc::installAddresses(*runtime);
-  auto& descriptors = libc::installFiles(*runtime, files, paths, log);
+  auto& descriptors = libc::installFiles(*runtime, files, memory, paths, log);
   libc::installStdio(*runtime, descriptors, memory);
   return runtime;
 }

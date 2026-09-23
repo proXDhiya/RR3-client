@@ -17,6 +17,7 @@ namespace rr3::engine {
 struct AndroidFolders {
   std::filesystem::path gameData;  // game/files: read only
   std::filesystem::path profile;   // the profile's own files: internal, and the overlay
+  std::filesystem::path apk;       // the player's APK: /data/app/<package>/base.apk, read only
 };
 
 class AndroidPaths {

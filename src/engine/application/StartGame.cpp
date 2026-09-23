@@ -43,6 +43,12 @@ StartReport StartGame::run(const std::string& library) {
   for (const auto& name : report.game.order) {
     report.initializers += report.game.libraries.at(name).initializers.size();
   }
+  std::vector<libc::GameLibrary> libraries;
+  for (const auto& name : report.game.order) {
+    const auto& library = report.game.libraries.at(name);
+    libraries.push_back({name, library.base, library.size, library.exports});
+  }
+  libc::installDynamic(runtime_, std::move(libraries));
   // as Android loads a library: its initializers (argc, argv, envp), then JNI_OnLoad(vm, NULL)
   const std::array<std::uint64_t, 3> noArguments = {0, 0, 0};
   for (const auto& name : report.game.order) {

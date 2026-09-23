@@ -20,6 +20,7 @@ FolderGame::FolderGame(std::filesystem::path folder) : folder_(std::move(folder)
   for (const auto& path : apks) {
     apk_ = ZipArchive::open(path);
     if (apk_.has_value() && apk_->has("AndroidManifest.xml")) {
+      apkPath_ = path;
       return;
     }
     apk_.reset();

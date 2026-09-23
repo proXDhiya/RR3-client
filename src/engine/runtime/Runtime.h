@@ -67,6 +67,9 @@ class Runtime final : public SvcHandler {
   // still gets a thunk: calling it stops the guest with the name, so a library always loads.
   std::uintptr_t resolve(const std::string& name);
 
+  // Whether the runtime has a host function or a variable of this name.
+  bool provides(const std::string& name) const;
+
   void svc(std::uint32_t number, Registers& registers) override;
 
   // Runs the host function of this name with these registers, as a guest call would; false when

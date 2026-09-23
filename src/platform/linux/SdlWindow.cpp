@@ -97,7 +97,6 @@ std::unique_ptr<Window> openWindow(const std::string& title, std::int32_t width,
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, kEsMinor);
   SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);   // NOLINT(cppcoreguidelines-avoid-magic-numbers)
   SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);  // NOLINT(cppcoreguidelines-avoid-magic-numbers)
-  SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
   auto* window =
       SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height,
                        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);

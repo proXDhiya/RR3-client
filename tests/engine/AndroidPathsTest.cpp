@@ -12,7 +12,8 @@ namespace {
 class Paths : public ::testing::Test {
  protected:
   test::TempFolder root;
-  AndroidPaths paths{{root.path() / "game" / "files", root.path() / "profile"}};
+  AndroidPaths paths{
+      {root.path() / "game" / "files", root.path() / "profile", root.path() / "game" / "rr3.apk"}};
 };
 
 TEST_F(Paths, TheAppsOwnFolderIsTheProfile) {
@@ -34,6 +35,13 @@ TEST_F(Paths, GameDataIsReadFromTheGameAndWrittenToTheOverlay) {
       << "a file the game wrote is read back from the overlay";
   EXPECT_EQ(paths.host("/sdcard/Android/data/com.ea.games.r3_row/files/x", false),
             root.path() / "game" / "files" / "x");
+}
+
+TEST_F(Paths, TheInstalledApkIsThePlayersApkReadOnly) {
+  EXPECT_EQ(paths.host("/data/app/com.ea.games.r3_row/base.apk", false),
+            root.path() / "game" / "rr3.apk");
+  EXPECT_FALSE(paths.host("/data/app/com.ea.games.r3_row/base.apk", true).has_value());
+  EXPECT_FALSE(paths.host("/data/app/com.ea.games.r3_row/other.apk", false).has_value());
 }
 
 TEST_F(Paths, NothingOutsideTheTwoFolders) {

@@ -100,6 +100,7 @@ add_library(rr3-engine STATIC
   src/engine/runtime/libc/Signals.cpp
   src/engine/runtime/libc/Jumps.cpp
   src/engine/runtime/libc/Scan.cpp
+  src/engine/runtime/libc/Dynamic.cpp
   src/engine/runtime/libc/Addresses.cpp
   src/engine/jni/Java.cpp
   src/engine/jni/Jni.cpp

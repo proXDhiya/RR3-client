@@ -20,7 +20,8 @@ class RuntimeTest : public ::testing::Test {
   std::vector<std::string> logged;
   std::unique_ptr<platform::Files> files = platform::files();
   AndroidPaths paths{{std::filesystem::temp_directory_path() / "rr3-no-game",
-                      std::filesystem::temp_directory_path() / "rr3-no-profile"}};
+                      std::filesystem::temp_directory_path() / "rr3-no-profile",
+                      {}}};
   std::unique_ptr<Runtime> runtime = androidRuntime(
       *memory, *files, paths, [this](int, const std::string& tag, const std::string& text) {
         logged.push_back(tag + ": " + text);

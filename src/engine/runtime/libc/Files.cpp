@@ -92,8 +92,8 @@ void fillStat(std::uint8_t* s, const platform::FileInfo& info) {
 
 }  // namespace
 
-Descriptors& installFiles(Runtime& r, platform::Files& files, const AndroidPaths& paths,
-                          const LogSink& log) {
+Descriptors& installFiles(Runtime& r, platform::Files& files, platform::Memory& memory,
+                          const AndroidPaths& paths, const LogSink& log) {
   static std::unique_ptr<Descriptors> shared;
   shared = std::make_unique<Descriptors>(files, paths, log);
   Descriptors& d = *shared;
@@ -206,6 +206,41 @@ Descriptors& installFiles(Runtime& r, platform::Files& files, const AndroidPaths
     r.function(name, [](Call& c) { c.returns(std::uint64_t{0}); });
   }
   r.function("fcntl", [](Call& c) { c.returns(std::uint64_t{0}); });
+  // mmap(address, length, protection, flags, fd, offset): anonymous memory, or a file's bytes read
+  // into new memory (the game maps its data files to read them)
+  r.function("mmap", [&d, &memory](Call& c) {
+    auto length = c.u64(1);
+    auto address = memory.allocate(length);
+    if (address == 0) {
+      fail(c, -ENOMEM);
+      return;
+    }
+    if (c.i64(4) != -1) {
+      auto here = d.seek(c.i64(4), 0, 1);
+      auto moved = d.seek(c.i64(4), c.i64(5), 0);
+      if (here < 0 || moved < 0) {
+        memory.release(address, length);
+        fail(c, here < 0 ? here : moved);
+        return;
+      }
+      std::uint64_t done = 0;
+      while (done < length) {
+        // NOLINTNEXTLINE(performance-no-int-to-ptr): guest addresses are host addresses
+        auto got = d.read(c.i64(4), reinterpret_cast<void*>(address + done), length - done);
+        if (got <= 0) break;
+        done += static_cast<std::uint64_t>(got);
+      }
+      d.seek(c.i64(4), here, 0);
+    }
+    constexpr std::uint32_t kWrite = 2;
+    constexpr std::uint32_t kExecute = 4;
+    auto protection = c.u32(2);
+    memory.protect(address, length,
+                   (protection & kExecute) != 0 ? platform::Access::ReadExecute
+                   : (protection & kWrite) != 0 ? platform::Access::ReadWrite
+                                                : platform::Access::Read);
+    c.returns(address);
+  });
   r.function("pipe", [&d](Call& c) {
     auto [reader, writer] = d.pipe();
     c.pointer<std::int32_t>(0)[0] = static_cast<std::int32_t>(reader);

@@ -73,6 +73,14 @@ void Runtime::svc(std::uint32_t number, Registers& registers) {
     if (number < handlers_.size()) {
       host = handlers_[number];
       name = names_[number];
+      if (host == nullptr) {
+        // registered after the library was loaded (dlopen, GLES once a window exists)
+        auto late = functions_.find(name);
+        if (late != functions_.end()) {
+          handlers_[number] = &late->second;
+          host = &late->second;
+        }
+      }
     }
   }
   if (trace_) {
@@ -91,6 +99,11 @@ void Runtime::svc(std::uint32_t number, Registers& registers) {
   }
   Call call(registers);
   (*host)(call);
+}
+
+bool Runtime::provides(const std::string& name) const {
+  std::lock_guard guard(lock_);
+  return functions_.count(name) != 0 || variables_.count(name) != 0;
 }
 
 bool Runtime::invoke(const std::string& name, Registers& registers) {
