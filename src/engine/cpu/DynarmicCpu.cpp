@@ -75,6 +75,20 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
   std::optional<std::uint64_t> call(std::uintptr_t function,
                                     std::span<const std::uint64_t> arguments,
                                     std::uintptr_t stackTop) override {
+    return call(function, arguments, {}, stackTop);
+  }
+
+  std::optional<std::uint64_t> call(std::uintptr_t function,
+                                    std::span<const std::uint64_t> arguments,
+                                    std::span<const std::uint64_t> vectors,
+                                    std::uintptr_t stackTop) override {
+    if (vectors.size() > kMaxArguments) {
+      error_ = "more than 8 float arguments";
+      return std::nullopt;
+    }
+    for (std::size_t i = 0; i < vectors.size(); ++i) {
+      jit_->SetVector(i, {vectors[i], 0});
+    }
     if (arguments.size() > kMaxArguments) {
       error_ = "more than 8 arguments";
       return std::nullopt;

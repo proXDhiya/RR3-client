@@ -23,7 +23,7 @@ done
 bad=$(grep -rn '#include ".*/infrastructure/' src --include='*.h' --include='*.cpp' | grep '/application/')
 [ -z "$bad" ] || fail "an application includes infrastructure: $bad"
 
-bad=$(grep -rn '#include "app/' src --include='*.h' --include='*.cpp')
+bad=$(grep -rn '#include "app/' src --include='*.h' --include='*.cpp' | grep -v '^src/app/')
 [ -z "$bad" ] || fail "a module includes the app: $bad"
 
 [ "$failed" -eq 0 ] && echo "architecture: pass"

@@ -1,0 +1,151 @@
+#include "app/Session.h"
+
+#include <bit>
+#include <fstream>
+#include <iostream>
+#include <random>
+#include <thread>
+
+#include "engine/jni/classes/Classes.h"
+#include "engine/runtime/Android.h"
+#include "engine/runtime/gles/Gles.h"
+#include "gamefiles/application/CheckGame.h"
+#include "platform/Platform.h"
+
+namespace rr3::app {
+namespace {
+
+constexpr std::string_view kGameLibrary = "libRealRacing3.so";
+constexpr std::string_view kActivity = "com/firemint/realracing/MainActivity";
+constexpr std::string_view kLibraryFolder = "lib/arm64-v8a/";
+constexpr std::size_t kDeviceIdLength = 16;
+
+// a random id for the game's "device", made once and kept in the profile
+std::string deviceId(const std::filesystem::path& profile) {
+  auto file = profile / "device-id";
+  std::ifstream in(file);
+  std::string id;
+  if (in >> id && id.size() == kDeviceIdLength) {
+    return id;
+  }
+  std::random_device random;
+  const std::string hex = "0123456789abcdef";
+  id.clear();
+  for (std::size_t i = 0; i < kDeviceIdLength; ++i) {
+    id.push_back(hex[random() % hex.size()]);
+  }
+  std::ofstream(file) << id << "\n";
+  return id;
+}
+
+}  // namespace
+
+Session::Session(const std::filesystem::path& gameFolder, bool trace)
+    : folder_(gameFolder), game_(gameFolder) {
+  auto check = gamefiles::CheckGame(game_).run();
+  if (check.complete() && check.version.has_value()) {
+    version_ = check.version->text();
+  }
+  memory_ = platform::memory();
+  files_ = platform::files();
+  // a test profile: the player's profiles come with task 5
+  profile_ = platform::current()->folders().data / "profiles" / "test";
+  std::filesystem::create_directories(profile_);
+  paths_ =
+      std::make_unique<engine::AndroidPaths>(engine::AndroidFolders{folder_ / "files", profile_});
+  runtime_ = engine::androidRuntime(
+      *memory_, *files_, *paths_,
+      [](int priority, const std::string& tag, const std::string& text) {
+        std::cout << "[game " << priority << " " << tag << "] " << text << "\n";
+      });
+  if (trace) {
+    runtime_->trace([](const std::string& name) {
+      std::cerr << "call " << name << " thread " << std::this_thread::get_id() << '\n'
+                << std::flush;
+    });
+  }
+  java_ = std::make_unique<engine::jni::Vm>(
+      [](const std::string& text) { std::cout << "[java] " << text << "\n"; });
+  engine::jni::installLanguage(*java_);
+  engine::jni::installGame(*java_, {deviceId(profile_), version_.value_or("")});
+  jni_ = std::make_unique<engine::jni::Jni>(*runtime_, *memory_, *java_);
+  auto source = [this](const std::string& name) {
+    return game_.apkEntry(std::string(kLibraryFolder) + name);
+  };
+  start_ = std::make_unique<engine::StartGame>(*memory_, source, *runtime_, jni_->javaVm());
+}
+
+Session::~Session() = default;
+
+bool Session::ready(std::string& why) const {
+  if (version_) {
+    return true;
+  }
+  auto check = gamefiles::CheckGame(game_).run();
+  why = gamefiles::CheckGame::describe(check);
+  return false;
+}
+
+void Session::graphics(const std::function<void*(const std::string&)>& procAddress) {
+  engine::gles::install(*runtime_, procAddress);
+}
+
+bool Session::start() {
+  report_ = start_->run(std::string(kGameLibrary));
+  std::cout << "initializers run: " << report_.initializersRun << " of " << report_.initializers
+            << "\n";
+  for (const auto& name : report_.javaLoaded) {
+    std::cout << "JNI_OnLoad of " << name << " ran\n";
+  }
+  if (!report_.stoppedIn.empty()) {
+    std::cout << "stopped in " << report_.stoppedIn << ": " << report_.reason << "\n";
+    for (const auto& name : report_.game.order) {
+      const auto& library = report_.game.libraries.at(name);
+      std::cout << "  " << name << " at " << library.base << ", " << library.size << " bytes\n";
+    }
+  }
+  for (const auto& error : report_.game.errors) {
+    std::cout << "error: " << error << "\n";
+  }
+  if (!report_.stoppedIn.empty() || !report_.game.errors.empty()) {
+    return false;
+  }
+  activity_ = java_->make({std::string(kActivity), {}, {}});
+  jni_->exports([this](const std::string& symbol) -> std::uintptr_t {
+    for (const auto& [name, library] : report_.game.libraries) {
+      auto found = library.exports.find(symbol);
+      if (found != library.exports.end()) return found->second;
+    }
+    return 0;
+  });
+  for (const auto& [name, arguments] :
+       std::vector<std::pair<std::string, std::vector<std::uint64_t>>>{
+           {"SetRunningOnAndroidTv", {0}},
+           {"onCreateJNI", {}},
+           {"onStartJNI", {}},
+           {"onResumeJNI", {}}}) {
+    auto stopped = activity(name, arguments);
+    if (!stopped.empty()) {
+      std::cout << "MainActivity." << name << " stopped: " << stopped << "\n";
+      return false;
+    }
+    std::cout << "MainActivity." << name << " ran\n";
+  }
+  return true;
+}
+
+std::string Session::activity(const std::string& name, std::vector<std::uint64_t> integers,
+                              const std::vector<float>& floats) {
+  auto native = jni_->native(std::string(kActivity), name);
+  if (!native) {
+    return "the game has no native method " + name;
+  }
+  std::vector<std::uint64_t> vectors;
+  vectors.reserve(floats.size());
+  for (float f : floats) {
+    vectors.push_back(std::bit_cast<std::uint32_t>(f));
+  }
+  return start_->callNative(*native, jni_->env(), activity_, integers, vectors);
+}
+
+}  // namespace rr3::app

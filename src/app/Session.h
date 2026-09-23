@@ -1,0 +1,59 @@
+// One run of the game: the player's game folder, a profile, the engine with its runtime and Java
+// side, the libraries loaded and the activity started. Commands of the program build on it.
+#pragma once
+
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "engine/application/StartGame.h"
+#include "engine/jni/Java.h"
+#include "engine/jni/Jni.h"
+#include "engine/runtime/AndroidPaths.h"
+#include "engine/runtime/Runtime.h"
+#include "gamefiles/infrastructure/FolderGame.h"
+#include "platform/Files.h"
+#include "platform/Memory.h"
+
+namespace rr3::app {
+
+class Session {
+ public:
+  // trace: every import the game calls, on the error output
+  Session(const std::filesystem::path& gameFolder, bool trace);
+  ~Session();
+  Session(const Session&) = delete;
+  Session& operator=(const Session&) = delete;
+
+  // false with the reason when the game data is incomplete
+  bool ready(std::string& why) const;
+  // the engine's GL functions, from the window once it exists
+  void graphics(const std::function<void*(const std::string&)>& procAddress);
+  // load the libraries and start the activity: onCreate, onStart, onResume
+  bool start();
+  // a native method of the activity, with integer and float arguments; empty when it returned
+  std::string activity(const std::string& name, std::vector<std::uint64_t> integers = {},
+                       const std::vector<float>& floats = {});
+
+  const engine::StartReport& report() const { return report_; }
+
+ private:
+  std::filesystem::path folder_;
+  gamefiles::FolderGame game_;
+  std::optional<std::string> version_;
+  std::unique_ptr<platform::Memory> memory_;
+  std::unique_ptr<platform::Files> files_;
+  std::filesystem::path profile_;
+  std::unique_ptr<engine::AndroidPaths> paths_;
+  std::unique_ptr<engine::Runtime> runtime_;
+  std::unique_ptr<engine::jni::Vm> java_;
+  std::unique_ptr<engine::jni::Jni> jni_;
+  std::unique_ptr<engine::StartGame> start_;
+  engine::StartReport report_;
+  std::uint64_t activity_ = 0;
+};
+
+}  // namespace rr3::app

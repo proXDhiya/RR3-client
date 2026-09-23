@@ -28,10 +28,11 @@ StartGame::~StartGame() {
 }
 
 std::string StartGame::callNative(std::uintptr_t function, std::uint64_t env, std::uint64_t self,
-                                  std::span<const std::uint64_t> arguments) {
+                                  std::span<const std::uint64_t> arguments,
+                                  std::span<const std::uint64_t> floats) {
   std::vector<std::uint64_t> all = {env, self};
   all.insert(all.end(), arguments.begin(), arguments.end());
-  return cpu_->call(function, all, stack_ + kStackSize).has_value() ? "" : cpu_->error();
+  return cpu_->call(function, all, floats, stack_ + kStackSize).has_value() ? "" : cpu_->error();
 }
 
 StartReport StartGame::run(const std::string& library) {

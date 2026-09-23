@@ -58,6 +58,11 @@ add_library(rr3-platform STATIC
   src/platform/linux/LinuxPlatform.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxFiles.cpp)
 target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-platform PUBLIC src)
+if(RR3_WINDOW)
+  target_sources(rr3-platform PRIVATE src/platform/linux/SdlWindow.cpp)
+  target_link_libraries(rr3-platform PRIVATE SDL2::SDL2-static)
+  target_compile_definitions(rr3-platform PUBLIC RR3_WINDOW=1)
+endif()
 
 # gamefiles: the player's own copy of the game, checked before the game starts
 add_library(rr3-gamefiles STATIC
@@ -106,7 +111,7 @@ target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-engine PUBLIC src)
 target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic)
 
-add_executable(rr3-client src/app/main.cpp)
+add_executable(rr3-client src/app/main.cpp src/app/Session.cpp)
 target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
 target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform)
 

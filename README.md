@@ -10,7 +10,8 @@ Debian 12), install the tools once:
 
 ```sh
 sudo apt install build-essential cmake ninja-build git zlib1g-dev libboost-dev clang lld \
-  clang-format clang-tidy
+  clang-format clang-tidy libxext-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev \
+  libxss-dev libxkbcommon-dev libegl-dev libgles-dev libpulse-dev libasound2-dev
 ```
 
 Then build and test (the first build also fetches dynarmic and GoogleTest at pinned versions):
@@ -21,7 +22,8 @@ cmake --build --preset linux
 ctest --preset linux
 ```
 
-The executable is `out/linux/rr3-client`.
+The executable is `out/linux/rr3-client`. Without the X11, EGL and sound packages it builds without
+its game window: `play` then says so.
 
 ## Game data
 
@@ -40,3 +42,12 @@ Check it:
 
 It prints the APK version when the data is complete (exit code 0), or names each missing file
 (exit code 1). The game does not start with incomplete data.
+
+## Run
+
+```sh
+./out/linux/rr3-client start-game      # load and start the game without a window, and report
+./out/linux/rr3-client play            # play it in a window (mouse presses are touches)
+```
+
+`--trace` lists every system call the game makes, for diagnostics.

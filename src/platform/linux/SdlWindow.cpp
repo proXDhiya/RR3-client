@@ -1,0 +1,120 @@
+// The window on SDL2, with an OpenGL ES 3 context through the system's EGL.
+#include <SDL.h>
+
+#include "platform/Window.h"
+
+namespace rr3::platform {
+namespace {
+
+constexpr int kEsMajor = 3;
+constexpr int kEsMinor = 0;
+
+class SdlWindow final : public Window {
+ public:
+  SdlWindow(SDL_Window* window, SDL_GLContext context) : window_(window), context_(context) {}
+  ~SdlWindow() override {
+    SDL_GL_DeleteContext(context_);
+    SDL_DestroyWindow(window_);
+    SDL_Quit();
+  }
+  SdlWindow(const SdlWindow&) = delete;
+  SdlWindow& operator=(const SdlWindow&) = delete;
+
+  void* glFunction(const std::string& name) override { return SDL_GL_GetProcAddress(name.c_str()); }
+  void swap() override { SDL_GL_SwapWindow(window_); }
+  std::int32_t width() const override {
+    int w = 0;
+    SDL_GL_GetDrawableSize(window_, &w, nullptr);
+    return w;
+  }
+  std::int32_t height() const override {
+    int h = 0;
+    SDL_GL_GetDrawableSize(window_, nullptr, &h);
+    return h;
+  }
+
+  std::vector<WindowEvent> events() override {
+    std::vector<WindowEvent> out;
+    SDL_Event e;
+    while (SDL_PollEvent(&e) != 0) {
+      switch (e.type) {
+        case SDL_QUIT:
+          out.push_back({WindowEvent::Kind::Quit});
+          break;
+        case SDL_MOUSEBUTTONDOWN:
+          if (e.button.button == SDL_BUTTON_LEFT) {
+            out.push_back({WindowEvent::Kind::Press, float(e.button.x), float(e.button.y)});
+          }
+          break;
+        case SDL_MOUSEMOTION:
+          if ((e.motion.state & SDL_BUTTON_LMASK) != 0) {
+            out.push_back({WindowEvent::Kind::Move, float(e.motion.x), float(e.motion.y)});
+          }
+          break;
+        case SDL_MOUSEBUTTONUP:
+          if (e.button.button == SDL_BUTTON_LEFT) {
+            out.push_back({WindowEvent::Kind::Release, float(e.button.x), float(e.button.y)});
+          }
+          break;
+        case SDL_KEYDOWN:
+        case SDL_KEYUP: {
+          WindowEvent key{WindowEvent::Kind::Key};
+          key.key = e.key.keysym.sym;
+          key.down = e.type == SDL_KEYDOWN;
+          out.push_back(key);
+          break;
+        }
+        case SDL_WINDOWEVENT:
+          if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+            WindowEvent resize{WindowEvent::Kind::Resize};
+            resize.width = width();
+            resize.height = height();
+            out.push_back(resize);
+          }
+          break;
+        default:
+          break;
+      }
+    }
+    return out;
+  }
+
+ private:
+  SDL_Window* window_;
+  SDL_GLContext context_;
+};
+
+}  // namespace
+
+std::unique_ptr<Window> openWindow(const std::string& title, std::int32_t width,
+                                   std::int32_t height, std::string& error) {
+  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
+    error = SDL_GetError();
+    return nullptr;
+  }
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, kEsMajor);
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, kEsMinor);
+  SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);   // NOLINT(cppcoreguidelines-avoid-magic-numbers)
+  SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);  // NOLINT(cppcoreguidelines-avoid-magic-numbers)
+  SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
+  auto* window =
+      SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height,
+                       SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+  if (window == nullptr) {
+    error = SDL_GetError();
+    SDL_Quit();
+    return nullptr;
+  }
+  auto* context = SDL_GL_CreateContext(window);
+  if (context == nullptr) {
+    error = SDL_GetError();
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return nullptr;
+  }
+  SDL_GL_SetSwapInterval(1);
+  return std::make_unique<SdlWindow>(window, context);
+}
+
+}  // namespace rr3::platform
