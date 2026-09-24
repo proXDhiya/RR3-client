@@ -71,7 +71,8 @@ add_library(rr3-gamefiles STATIC
   src/gamefiles/application/CheckGame.cpp
   src/gamefiles/infrastructure/ZipArchive.cpp
   src/gamefiles/infrastructure/BinaryXml.cpp
-  src/gamefiles/infrastructure/FolderGame.cpp)
+  src/gamefiles/infrastructure/FolderGame.cpp
+  src/gamefiles/infrastructure/UnpackResources.cpp)
 target_compile_options(rr3-gamefiles PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-gamefiles PUBLIC src)
 target_link_libraries(rr3-gamefiles PRIVATE ZLIB::ZLIB)

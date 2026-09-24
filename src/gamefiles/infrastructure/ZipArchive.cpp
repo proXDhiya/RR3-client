@@ -116,6 +116,15 @@ const ZipArchive::Entry* ZipArchive::find(const std::string& name) const {
 
 bool ZipArchive::has(const std::string& name) const { return find(name) != nullptr; }
 
+std::vector<std::string> ZipArchive::names() const {
+  std::vector<std::string> out;
+  out.reserve(entries_.size());
+  for (const auto& entry : entries_) {
+    out.push_back(entry.name);
+  }
+  return out;
+}
+
 std::optional<std::vector<std::uint8_t>> ZipArchive::read(const std::string& name) const {
   const Entry* entry = find(name);
   if (entry == nullptr || entry->size > kMaxEntry || entry->compressedSize > kMaxEntry) {

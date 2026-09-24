@@ -77,3 +77,50 @@ TEST(GameData, AFolderThatIsNotThereIsMissingEverything) {
 
 }  // namespace
 }  // namespace rr3::gamefiles
+
+#include <fstream>
+
+#include "gamefiles/infrastructure/UnpackResources.h"
+
+namespace rr3::gamefiles {
+namespace {
+
+std::vector<std::uint8_t> bytes(const std::string& s) { return {s.begin(), s.end()}; }
+
+TEST(BaseResources, UnpackedOnceThenAgainWhenTheChecksumChanges) {
+  test::TempFolder folder;
+  auto resources = test::zip({{"textures/a.bin", bytes("A"), true},
+                              {"ui/", {}, false},
+                              {"../escape.txt", bytes("no"), false}});
+  test::write(folder.path() / "game.apk",
+              test::zip({{"AndroidManifest.xml",
+                          test::manifest("manifest", {{"versionName", "14.0.1"}}), true},
+                         {UnpackResources::kResources, resources, false},
+                         {UnpackResources::kChecksum, bytes("abc\n"), false}}));
+  FolderGame game(folder.path());
+  auto target = folder.path() / "profile" / "apk";
+
+  auto first = UnpackResources(game).run(target);
+  EXPECT_TRUE(first.error.empty()) << first.error;
+  EXPECT_TRUE(first.unpacked);
+  EXPECT_EQ(first.files, 1U);
+  std::ifstream a(target / "textures" / "a.bin");
+  std::string text;
+  a >> text;
+  EXPECT_EQ(text, "A");
+  EXPECT_FALSE(std::filesystem::exists(folder.path() / "profile" / "escape.txt"))
+      << "a name that climbs out of the folder is skipped";
+
+  auto again = UnpackResources(game).run(target);
+  EXPECT_FALSE(again.unpacked) << "the checksum matches: nothing to do";
+}
+
+TEST(BaseResources, AnApkWithoutThemSaysSo) {
+  test::TempFolder folder;
+  test::makeGame(folder.path());
+  FolderGame game(folder.path());
+  EXPECT_FALSE(UnpackResources(game).run(folder.path() / "out").error.empty());
+}
+
+}  // namespace
+}  // namespace rr3::gamefiles

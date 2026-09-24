@@ -18,6 +18,8 @@ class ZipArchive {
   static std::optional<ZipArchive> fromBytes(std::vector<std::uint8_t> bytes);
 
   bool has(const std::string& name) const;
+  // every entry's name, in the archive's order
+  std::vector<std::string> names() const;
   // The entry's bytes, or nothing when it is absent, damaged or too large.
   std::optional<std::vector<std::uint8_t>> read(const std::string& name) const;
 

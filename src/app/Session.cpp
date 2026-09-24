@@ -10,6 +10,7 @@
 #include "engine/runtime/Android.h"
 #include "engine/runtime/gles/Gles.h"
 #include "gamefiles/application/CheckGame.h"
+#include "gamefiles/infrastructure/UnpackResources.h"
 #include "platform/Platform.h"
 
 namespace rr3::app {
@@ -91,6 +92,16 @@ void Session::graphics(const std::function<void*(const std::string&)>& procAddre
 }
 
 bool Session::start() {
+  // as UnpackAssetsActivity does before the game: the APK's base resources, into the overlay of
+  // <external files>/apk (the game reads them from there)
+  auto unpacked = gamefiles::UnpackResources(game_).run(profile_ / "overlay" / "apk");
+  if (!unpacked.error.empty()) {
+    std::cout << "base resources: " << unpacked.error << "\n";
+    return false;
+  }
+  if (unpacked.unpacked) {
+    std::cout << "base resources unpacked: " << unpacked.files << " files\n";
+  }
   report_ = start_->run(std::string(kGameLibrary));
   std::cout << "initializers run: " << report_.initializersRun << " of " << report_.initializers
             << "\n";
