@@ -44,6 +44,17 @@ TEST_F(Paths, TheInstalledApkIsThePlayersApkReadOnly) {
   EXPECT_FALSE(paths.host("/data/app/com.ea.games.r3_row/other.apk", false).has_value());
 }
 
+TEST_F(Paths, FoldersAboveTheGamesOwnExistOnly) {
+  for (const char* path : {"/", "/storage", "/storage/emulated/0/", "/data", "/data/data",
+                           "/storage/emulated/0/Android/data/com.ea.games.r3_row"}) {
+    EXPECT_TRUE(paths.isAncestor(path)) << path;
+  }
+  for (const char* path : {"/etc", "/storage/emulated/1", "/data/data/com.other",
+                           "/data/data/com.ea.games.r3_row/files", "relative"}) {
+    EXPECT_FALSE(paths.isAncestor(path)) << path;
+  }
+}
+
 TEST_F(Paths, NothingOutsideTheTwoFolders) {
   for (const char* path : {"/etc/passwd", "/proc/self/maps", "/data/data/com.other.app/files/a",
                            "/data/data/com.ea.games.r3_row/../../../etc/passwd",

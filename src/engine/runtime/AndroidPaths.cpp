@@ -28,6 +28,22 @@ std::string prefix(std::string_view folder) {
 
 }  // namespace
 
+bool AndroidPaths::isAncestor(std::string_view guest) const {
+  std::string path(guest);
+  while (path.size() > 1 && path.back() == '/') path.pop_back();
+  if (path.empty() || path.front() != '/') return false;
+  for (const auto& root : {prefix("/data/data/"), prefix("/data/user/0/"), prefix("/data/app/"),
+                           prefix("/storage/emulated/0/Android/data/") + "/files",
+                           prefix("/sdcard/Android/data/") + "/files",
+                           prefix("/mnt/sdcard/Android/data/") + "/files"}) {
+    if (path == "/" || (root.size() > path.size() && root.compare(0, path.size(), path) == 0 &&
+                        root[path.size()] == '/')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::optional<std::filesystem::path> AndroidPaths::host(std::string_view guest,
                                                         bool forWriting) const {
   if (guest == prefix("/data/app/") + "/base.apk") {

@@ -126,9 +126,12 @@ Descriptors& installFiles(Runtime& r, platform::Files& files, platform::Memory& 
     fillStat(c.pointer<std::uint8_t>(1), *info);
     c.returns(std::uint64_t{0});
   });
-  auto statPath = [&files, path](Call& c) {
+  auto statPath = [&files, &paths, path](Call& c) {
     auto host = path(c, 0, false);
     auto info = host ? files.info(*host) : std::nullopt;
+    if (!info && paths.isAncestor(c.text(0) != nullptr ? c.text(0) : "")) {
+      info = platform::FileInfo{true, 0, 0, 0};
+    }
     if (!info) {
       fail(c, -ENOENT);
       return;
@@ -142,10 +145,10 @@ Descriptors& installFiles(Runtime& r, platform::Files& files, platform::Memory& 
     auto host = path(c, 0, false);
     answer(c, host && files.info(*host) ? 0 : -ENOENT);
   });
-  r.function("mkdir", [&files, path](Call& c) {
+  r.function("mkdir", [&files, &paths, path](Call& c) {
     auto host = path(c, 0, true);
     if (!host) {
-      fail(c, -EACCES);
+      fail(c, paths.isAncestor(c.text(0) != nullptr ? c.text(0) : "") ? -EEXIST : -EACCES);
       return;
     }
     std::error_code ignored;

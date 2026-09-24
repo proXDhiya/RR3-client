@@ -27,6 +27,10 @@ class AndroidPaths {
   // The host path of a guest path, for reading or for writing, or nothing.
   std::optional<std::filesystem::path> host(std::string_view guest, bool forWriting) const;
 
+  // Whether the guest path is a folder above the game's own (/storage, /data/data): they exist on a
+  // phone, the game may create or test them, nothing of them is ever read.
+  bool isAncestor(std::string_view guest) const;
+
   const AndroidFolders& folders() const { return folders_; }
 
   static constexpr std::string_view kPackage = "com.ea.games.r3_row";
