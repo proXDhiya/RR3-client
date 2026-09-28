@@ -38,7 +38,13 @@ FetchContent_Declare(sdl2
   GIT_TAG release-2.30.9
   SYSTEM)
 
-FetchContent_MakeAvailable(dynarmic googletest)
+# nlohmann/json: the game's JSON settings files, pinned
+FetchContent_Declare(json
+  URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+  URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d
+  SYSTEM)
+
+FetchContent_MakeAvailable(dynarmic googletest json)
 
 # the window needs the X11 extension headers (README): without them the client builds without it
 find_path(RR3_XEXT_HEADER X11/extensions/Xext.h)
@@ -72,10 +78,13 @@ add_library(rr3-gamefiles STATIC
   src/gamefiles/infrastructure/ZipArchive.cpp
   src/gamefiles/infrastructure/BinaryXml.cpp
   src/gamefiles/infrastructure/FolderGame.cpp
-  src/gamefiles/infrastructure/UnpackResources.cpp)
+  src/gamefiles/infrastructure/UnpackResources.cpp
+  src/gamefiles/infrastructure/Md5.cpp
+  src/gamefiles/infrastructure/AssetCache.cpp
+  src/gamefiles/infrastructure/Tweaks.cpp)
 target_compile_options(rr3-gamefiles PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-gamefiles PUBLIC src)
-target_link_libraries(rr3-gamefiles PRIVATE ZLIB::ZLIB)
+target_link_libraries(rr3-gamefiles PRIVATE ZLIB::ZLIB nlohmann_json::nlohmann_json)
 
 # engine: the game's ARM64 libraries loaded and run on the host
 add_library(rr3-engine STATIC
@@ -128,11 +137,12 @@ add_executable(rr3-client-tests
   tests/engine/RuntimeTest.cpp
   tests/engine/AndroidPathsTest.cpp
   tests/engine/JniTest.cpp
-  tests/engine/GlesTest.cpp)
+  tests/engine/GlesTest.cpp
+  tests/gamefiles/PrepareTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE
-  rr3-gamefiles rr3-engine rr3-platform ZLIB::ZLIB GTest::gtest_main)
+  rr3-gamefiles rr3-engine rr3-platform ZLIB::ZLIB GTest::gtest_main nlohmann_json::nlohmann_json)
 
 # a tiny ARM64 library the engine's tests load and run, built by clang for ARM64
 find_program(RR3_ARM64_CC NAMES clang clang-18 REQUIRED)

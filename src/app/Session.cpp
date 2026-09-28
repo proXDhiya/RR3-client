@@ -10,6 +10,8 @@
 #include "engine/runtime/Android.h"
 #include "engine/runtime/gles/Gles.h"
 #include "gamefiles/application/CheckGame.h"
+#include "gamefiles/infrastructure/AssetCache.h"
+#include "gamefiles/infrastructure/Tweaks.h"
 #include "gamefiles/infrastructure/UnpackResources.h"
 #include "platform/Platform.h"
 
@@ -101,6 +103,25 @@ bool Session::start() {
   }
   if (unpacked.unpacked) {
     std::cout << "base resources unpacked: " << unpacked.files << " files\n";
+  }
+  // as the reference prepares every start: the settings copies, then the asset cache list
+  auto depot = folder_ / "files" / ".depot";
+  auto overlayDepot = profile_ / "overlay" / ".depot";
+  auto tweaked = gamefiles::writeTweaks(depot, overlayDepot);
+  if (!tweaked.empty()) {
+    std::cout << "settings copies: " << tweaked << "\n";
+  }
+  auto cache = gamefiles::repairAssetCache(depot, overlayDepot);
+  for (const auto& change : cache.changed) {
+    std::cout << "asset cache list: " << change << "\n";
+  }
+  if (!cache.error.empty()) {
+    std::cout << "asset cache list: " << cache.error << "\n";
+  }
+  // the app's own folders, as Android makes them at install
+  std::error_code ignored;
+  for (const char* folder : {"files", "cache", "shared_prefs"}) {
+    std::filesystem::create_directories(profile_ / "internal" / folder, ignored);
   }
   report_ = start_->run(std::string(kGameLibrary));
   std::cout << "initializers run: " << report_.initializersRun << " of " << report_.initializers

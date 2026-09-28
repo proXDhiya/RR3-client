@@ -19,6 +19,7 @@
 |---|---|---|
 | dynarmic | fetched by CMake at a pinned commit, with its bundled externals | ARM64 JIT of the engine |
 | GoogleTest | fetched by CMake at a pinned tag | tests |
+| nlohmann/json | fetched by CMake at v3.11.3 with its SHA-256 | the game's JSON settings files |
 | SDL2 | fetched by CMake at a pinned tag (release-2.30.9) | the game's window, OpenGL ES context and input |
 | zlib, Boost headers | the system's development packages | APK reading, dynarmic |
 
