@@ -1,72 +1,104 @@
-# Engine parity with the reference port
+# Engine parity plan
 
-The owner's reference port runs Real Racing 3 fully on Linux (graphics effects, texture packs,
-audio, gameplay, online, up to 600 FPS). The client's engine is done only when every row below is
-`done` and checked on screen against the reference. A row is never skipped: what the reference
-does, the client does, or the row says why not.
+The reference port runs Real Racing 3 completely on Linux and was verified again on 2026-12-05 in a
+test career: start to home screen in 50 s, menus, the daily race on a night track, a steady 60 FPS
+at the default cap, an empty error log and no missing Java call. The client's engine is done when it
+does everything below and the same test gives the same result. Nothing is skipped: what the
+reference does, the client does, unless a row says why not.
 
-States: `done` (built, tested, seen working), `partial`, `to do`.
+States: `done` (built, tested, seen working on screen), `partial`, `to do`.
 
-## Start-up
+## How every phase is checked
 
-| Reference step | Client | State |
-|---|---|---|
-| Load the 7 libraries, relocate | `engine/loader`, `LoadGame` | done |
-| Initializers, then JNI_OnLoad, library by library | `StartGame` | done (365 of 365) |
-| UnpackAssetsActivity: res/xR.zip into `<external>/apk` | `gamefiles/infrastructure/UnpackResources` | done (1516 files) |
-| SetRunningOnAndroidTv, onCreate, Firebase callbacks on the UI queue, onStart, onResume | `app/Session` | partial: no Firebase callbacks, no UI queue |
-| onViewCreated, onViewChanged (w, h, landscape, rotation 90), onWindowFocusChanged | `app/main` play | done |
-| Frame loop: onViewRender, swap, fixed cadence (RR3_FPS, default 60), vsync | `app/main` play | partial: no cadence, no FPS setting |
-| Touch: onTouchBegin/Move/End, keys, text input | `app/main` play | partial: touch only |
+1. Port the behaviour into the client's architecture (OS-facing code in `platform`).
+2. Unit tests for the rule.
+3. `rr3-client play` in the test profile, screenshots at the same points as the reference test:
+   first frame, home screen, daily race menu, car select, race, result.
+4. The client's two diagnostic lists stay empty for those screens: `Java method not provided yet`
+   and `the game called ... which the engine does not provide yet`.
+5. Frame rate within 10 % of the reference at the same settings.
 
-## Java classes (reference `lib/rr3/engine/java/*.py`)
+## Phase 1: start-up the reference does before the first frame
 
-| Reference module | What it covers | State |
-|---|---|---|
-| `lang.py` | java.lang, Class, ClassLoader, String, Thread, System | partial |
-| `util.py` | HashMap, ArrayList, Iterator, Date... | to do |
-| `android.py` | Platform, MainActivity, Input, notifications, device values | partial |
-| `app.py` | the activity driver, UI queue, dialogs | partial |
-| `font.py`, `glyph.py` | Font, GlyphVector: the game's text drawn to bitmaps | to do (blocks the UI) |
-| `textinput.py` | the on-screen keyboard and text fields | to do |
-| `controls.py` | ControllerManager: keyboard and gamepad | to do |
-| `opensl.py` | OpenSL ES audio | to do |
-| `nimble.py` | EA Nimble: identity, components | to do |
-| `cloudcell.py` | CloudCell: HTTP to the server (through the bridge, task 4) | to do |
-| `services_off.py`, `ads.py` | Glu services, ads: answered as off | to do |
-| `unpack.py` | base resources | done |
+| Behaviour | State |
+|---|---|
+| Libraries loaded, relocated, initializers then JNI_OnLoad per library | done |
+| Base resources: res/xR.zip into `<external>/apk`, checksum `res/-v.md5` | done |
+| Asset cache repair: `asset_list_updates.txt` lines whose file has the listed MD5 set in `asset_list_base.txtCache.txt`, sorted, written through `.tmp`, never through a symlink | to do |
+| Overlay tweaks: `GluCentralServicesConfigProd.json` copy with `csdk.gluCentralServices.consent.timeoutMS = 500`; the overlay serves a file only when it exists as a regular file there | to do |
+| Missing-file repair for the 57 stand-ins (Tracks, vehicles, audio; same MD5 first, else best name match >= 0.6; plan cached in `.depot/.repairs.json`) | to do |
+| Event copies of championships, events.dat, lud.dat, retired cars, LTS layouts, event pictures into the overlay (the server's schedule drives them) | to do |
+| Folders made under the Android file system: internal files, cache, shared_prefs; external files; obb; /system/fonts | to do |
+| Device id: 16 hex characters made once per career | done |
+| Quality swap: `/eds/AndroidHigh.plist` served as `/eds/<profile>.plist` | to do |
 
-Unknown Java calls are logged once by the client (`[java] Java method not provided yet`): that list
-must be empty at the home screen, in a race and in every menu.
+## Phase 2: runtime behaviours that differ from a plain forward
 
-## Runtime (reference `libc.py`, `system.py`, `threads.py`, `net.py`, `gles.py`)
+| Behaviour | State |
+|---|---|
+| Path aliases: `/sdcard`, `/storage/self/primary` = `/storage/emulated/0`; `/data/user/0` = `/data/data`; relative paths under the package folder | partial |
+| Pass-through: `/dev/urandom`, `/dev/random`, `/dev/null`, `/proc/cpuinfo`, `/proc/meminfo` | to do |
+| System properties: sdk 33, release 13, model "RR3 Desktop", device desktop, cpu abi arm64-v8a, unknown = "" | partial |
+| getauxval HWCAP 0xFF (no LSE), sysconf values (4 CPUs, 8 GiB), uid 10123 | partial |
+| getenv sees only HOME, PATH, ANDROID_ROOT, ANDROID_DATA, EXTERNAL_STORAGE, TMPDIR of the app | to do |
+| statfs, readdir with the 296-byte block, realpath, getcwd in the package folder | partial |
+| Network: HTTP never opens a socket; `*-mp*.cloudcell.com` resolves to the multiplayer host; every other name fails; non-blocking socket emulation, select and poll | to do |
+| Clocks: realtime and monotonic as the reference (no server offset in the device clock) | done |
+| Android log filters ("[expected offline]", "[not a problem]") | to do |
+| Crash report: thread, library+offset, fault kind, backtrace from x29 | to do |
+
+## Phase 3: Java side (every answer the reference gives)
 
 | Area | State |
 |---|---|
-| libc families: strings, memory, math, printf/scanf, locale, threads, futex, time, files, stdio, pipes, signals, setjmp, dl | done for start-up |
-| Path map: internal, external with overlay, APK | done |
-| mkdir of the ancestors of the game's folders answers EEXIST | to do |
-| /proc files the game reads (cpuinfo, meminfo) | to do |
-| Sockets and select/poll: only through the bridge (task 4) | to do |
+| Platform, MainActivity, Input, notifications, AudioStreamManager | partial |
+| Font and GlyphVector on FreeType: metrics, bitmaps, paragraphs with ellipsis modes, textures in the texture's own format | to do |
+| loadTextureFromMemory (decode, flip, upload) | to do |
+| CloudCell GetInfo, CC_Component, HttpRequest (routes to the server bridge, unreachable after 1.5 s), GooglePlayWorker, FacebookWorker | to do |
+| Nimble: component sequence on the UI queue, startup broadcasts, identity, MTX empty | to do |
+| Glu: AndroidPlatform (consent answer with the birth date, timers, properties, HTTP), ads (rewarded videos per the server's setting), analytics and support off | to do |
+| UI queue run between frames (6 ms budget), Firebase callbacks after onCreate | to do |
+| java.lang and java.util collections, Date, Enum, Thread | partial |
+| ControllerManager (keyboard and gamepads), text input fields, deep links | to do |
+
+## Phase 4: graphics
+
+| Behaviour | State |
+|---|---|
 | GLES 2.0 forwarding | done |
-| GLES extensions, MSAA (RR3_MSAA), texture handling, upscaling (RR3_UPSCALE), quality profile | to do |
-| OpenSL ES audio through SDL audio, volume, mute (RR3_VOLUME, RR3_MUTE) | to do |
-| Performance: the reference's hot-path hooks (RR3_PERF_HOOKS, fastpath) | to do |
+| glGetString answers: wanted extensions only, vertex array object always, multisampled render to texture unless off, version "OpenGL ES 2.0", renderer from the driver | to do |
+| Extension names mapped to ES 3 core (vertex arrays, instancing, program binary never offered, 3D textures, draw buffers, multisample storage) | partial |
+| MSAA emulation for framebuffers with multisampled textures | to do |
+| Upscaler: FSR1 EASU + RCAS below 1, supersampling above 1, the game told the game size, mouse mapped | to do |
+| Window: minimum 960x540, vsync setting, F11 fullscreen, resize re-tells the game | partial |
 
-## Settings of the reference (environment switches)
+## Phase 5: audio
 
-Every RR3_* switch of the reference is either a launcher setting of the client, a server setting
-(RR3-server), a test aid of the client, or dropped with its reason. Classify each before task 3 is
-done: RR3_FPS RR3_VSYNC RR3_MSAA RR3_UPSCALE RR3_QUALITY_PROFILE RR3_VOLUME RR3_MUTE RR3_OFFLINE
-RR3_OVERLAY RR3_OVERLAY_DIR RR3_PLAYER_NAME RR3_PLAYER_PICTURE RR3_SAVE_SLOT RR3_MULTIPLAYER RR3_MP_*
-RR3_SERVER_DATE RR3_HOST_CLOCK RR3_REMOTE_CONFIG RR3_SERVER_VARS RR3_SALES RR3_REWARDED_ADS
-RR3_EVENTS_FILE RR3_EVENTART RR3_TT_SEASONS RR3_GPU_NAME RR3_MEM_MB RR3_MEM_LIMIT_GB RR3_THROTTLE
-RR3_AUTODRIVE* RR3_TAPS RR3_KEYS RR3_CONTROL RR3_PROBE RR3_SHOT_EVERY (test aids) and the trace and
-profile switches.
+| Behaviour | State |
+|---|---|
+| OpenSL ES engine, player, buffer queue and volume objects | to do |
+| Audio thread feeding SDL audio (60 ms queued), FMOD callback, volume and mute settings | to do |
 
-## How a row becomes done
+## Phase 6: input and frame loop
 
-1. Read the reference module, port it to the client's architecture (platform for the system).
-2. Unit test it; run `play` in the test profile; compare screenshots with the reference port at the
-   same point.
-3. The unknown-Java list and the missing-import list stay empty for that screen.
+| Behaviour | State |
+|---|---|
+| Touch from the left mouse button, scaled to the game size | partial |
+| Escape is Android back; keyboard and gamepad map of ControllerManager | to do |
+| Frame pacing: cap 30/60/120/144/unlimited, fixed cadence, sleep then spin | to do |
+| Performance memo hooks (quest rewards, text measure) with their byte checks | to do |
+
+## Phase 7: server bridge (task 4) and the rest of the client tasks
+
+CloudCell sync with its envelope (checksum, zlib, XOR), the login block, every sub-sync the server
+answers and the ones that must stay empty (10688 never answered, 10449 and 80 kept empty), the
+`/time` route, multiplayer on the server's UDP host, avatars, saves and ghosts routes. Then
+profiles and saves (task 5), the overlay (task 6), the launcher with every setting of the reference
+(task 7), logs and sessions (task 8), packaging (task 9).
+
+## Settings the reference has, and where each lives in the rebuild
+
+Launcher settings: FPS cap, quality, size, fullscreen, vsync, upscale, volume, mute, FPS in title,
+log level, sessions kept, appearance. Server settings (RR3-server): clock, offline, rewards, game
+settings, server variables, sales, multiplayer bots. Test aids of the client: taps, keys, deep
+links, control folder, screenshots, autopilot. Each one is a row of a task before task 3 is done.
