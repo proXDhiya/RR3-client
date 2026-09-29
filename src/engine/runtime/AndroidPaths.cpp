@@ -1,6 +1,7 @@
 #include "engine/runtime/AndroidPaths.h"
 
 #include <array>
+#include <utility>
 
 namespace rr3::engine {
 namespace {
@@ -44,12 +45,56 @@ bool AndroidPaths::isAncestor(std::string_view guest) const {
   return false;
 }
 
-std::optional<std::filesystem::path> AndroidPaths::host(std::string_view guest,
+std::string AndroidPaths::canonical(std::string_view guest) {
+  std::string path(guest);
+  if (path.empty()) {
+    return path;
+  }
+  if (path.front() != '/') {
+    path = prefix("/data/data/") + "/" + path;
+  }
+  for (const auto& [alias, plain] :
+       {std::pair<std::string, std::string>{"/sdcard", "/storage/emulated/0"},
+        {"/storage/self/primary", "/storage/emulated/0"},
+        {"/data/user/0", "/data/data"}}) {
+    if (path.compare(0, alias.size(), alias) == 0 &&
+        (path.size() == alias.size() || path[alias.size()] == '/')) {
+      path = plain + path.substr(alias.size());
+      break;
+    }
+  }
+  auto folded = std::filesystem::path(path).lexically_normal().generic_string();
+  while (folded.size() > 1 && folded.back() == '/') folded.pop_back();
+  return folded;
+}
+
+std::optional<std::filesystem::path> AndroidPaths::host(std::string_view original,
                                                         bool forWriting) const {
+  if (original.empty()) {
+    return std::nullopt;
+  }
+  // a device file the game reads as on any Linux system
+  for (const char* device :
+       {"/dev/urandom", "/dev/random", "/dev/null", "/proc/cpuinfo", "/proc/meminfo"}) {
+    if (original == device) {
+      return std::filesystem::path(device);
+    }
+  }
+  auto canonicalPath = canonical(original);
+  std::string_view guest = canonicalPath;
+  // the graphics profile chosen in the launcher, in place of the one the game picks
+  constexpr std::string_view kHighProfile = "/eds/AndroidHigh.plist";
+  std::string swapped;
+  if (!folders_.quality.empty() && guest.size() >= kHighProfile.size() &&
+      guest.substr(guest.size() - kHighProfile.size()) == kHighProfile) {
+    swapped = std::string(guest.substr(0, guest.size() - kHighProfile.size())) + "/eds/" +
+              folders_.quality + ".plist";
+    guest = swapped;
+  }
   if (guest == prefix("/data/app/") + "/base.apk") {
     return forWriting || folders_.apk.empty() ? std::nullopt : std::optional(folders_.apk);
   }
-  for (const auto& internal : {prefix("/data/data/"), prefix("/data/user/0/")}) {
+  for (const auto& internal : {prefix("/data/data/")}) {
     if (auto relative = below(guest, internal)) {
       return folders_.profile / "internal" / *relative;
     }
@@ -59,9 +104,13 @@ std::optional<std::filesystem::path> AndroidPaths::host(std::string_view guest,
       prefix("/sdcard/Android/data/") + "/files", prefix("/mnt/sdcard/Android/data/") + "/files"};
   for (const auto& external : externals) {
     if (auto relative = below(guest, external)) {
+      // the overlay serves a file it has; folders always come from the game data
       auto overlay = folders_.profile / "overlay" / *relative;
       std::error_code error;
-      if (forWriting || std::filesystem::exists(overlay, error)) {
+      if (std::filesystem::is_regular_file(overlay, error)) {
+        return overlay;
+      }
+      if (forWriting) {
         return overlay;
       }
       return folders_.gameData / *relative;

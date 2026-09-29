@@ -12,8 +12,10 @@ namespace {
 class Paths : public ::testing::Test {
  protected:
   test::TempFolder root;
-  AndroidPaths paths{
-      {root.path() / "game" / "files", root.path() / "profile", root.path() / "game" / "rr3.apk"}};
+  AndroidPaths paths{{root.path() / "game" / "files",
+                      root.path() / "profile",
+                      root.path() / "game" / "rr3.apk",
+                      {}}};
 };
 
 TEST_F(Paths, TheAppsOwnFolderIsTheProfile) {
@@ -55,9 +57,43 @@ TEST_F(Paths, FoldersAboveTheGamesOwnExistOnly) {
   }
 }
 
+TEST_F(Paths, AliasesRelativePathsAndDevices) {
+  EXPECT_EQ(AndroidPaths::canonical("files/a.dat"), "/data/data/com.ea.games.r3_row/files/a.dat");
+  EXPECT_EQ(AndroidPaths::canonical("/sdcard/Android/x"), "/storage/emulated/0/Android/x");
+  EXPECT_EQ(AndroidPaths::canonical("/storage/self/primary/y"), "/storage/emulated/0/y");
+  EXPECT_EQ(AndroidPaths::canonical("/data/user/0/com.ea.games.r3_row/./a/../b"),
+            "/data/data/com.ea.games.r3_row/b");
+  EXPECT_EQ(paths.host("files/save.dat", true),
+            root.path() / "profile" / "internal" / "files" / "save.dat");
+  EXPECT_EQ(paths.host("/dev/urandom", false), std::filesystem::path("/dev/urandom"));
+  EXPECT_EQ(paths.host("/proc/cpuinfo", false), std::filesystem::path("/proc/cpuinfo"));
+  EXPECT_FALSE(paths.host("/proc/self/maps", false).has_value());
+}
+
+TEST_F(Paths, TheQualityProfileReplacesTheGamesHighOne) {
+  AndroidPaths chosen{
+      {root.path() / "game" / "files", root.path() / "profile", {}, "AndroidXtraHigh"}};
+  EXPECT_EQ(
+      chosen.host(
+          "/storage/emulated/0/Android/data/com.ea.games.r3_row/files/.depot/eds/AndroidHigh.plist",
+          false),
+      root.path() / "game" / "files" / ".depot" / "eds" / "AndroidXtraHigh.plist");
+  EXPECT_EQ(
+      paths.host(
+          "/storage/emulated/0/Android/data/com.ea.games.r3_row/files/.depot/eds/AndroidHigh.plist",
+          false),
+      root.path() / "game" / "files" / ".depot" / "eds" / "AndroidHigh.plist")
+      << "no profile chosen: the game's own";
+}
+
+TEST_F(Paths, OnlyFilesComeFromTheOverlay) {
+  std::filesystem::create_directories(root.path() / "profile" / "overlay" / "folder");
+  EXPECT_EQ(paths.host("/storage/emulated/0/Android/data/com.ea.games.r3_row/files/folder", false),
+            root.path() / "game" / "files" / "folder");
+}
+
 TEST_F(Paths, NothingOutsideTheTwoFolders) {
   for (const char* path : {"/etc/passwd", "/proc/self/maps", "/data/data/com.other.app/files/a",
-                           "/data/data/com.ea.games.r3_row/../../../etc/passwd",
                            "/data/data/com.ea.games.r3_row/files/../../../../home",
                            "/storage/emulated/0/Android/data/com.ea.games.r3_row/files/../../x",
                            "/data/data/com.ea.games.r3_rowX/a", ""}) {

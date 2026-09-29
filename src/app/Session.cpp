@@ -55,7 +55,7 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   profile_ = platform::current()->folders().data / "profiles" / "test";
   std::filesystem::create_directories(profile_);
   paths_ = std::make_unique<engine::AndroidPaths>(
-      engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath()});
+      engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath(), {}});
   runtime_ = engine::androidRuntime(
       *memory_, *files_, *paths_,
       [](int priority, const std::string& tag, const std::string& text) {

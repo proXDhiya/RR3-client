@@ -18,11 +18,18 @@ struct AndroidFolders {
   std::filesystem::path gameData;  // game/files: read only
   std::filesystem::path profile;   // the profile's own files: internal, and the overlay
   std::filesystem::path apk;       // the player's APK: /data/app/<package>/base.apk, read only
+  // the graphics profile the game loads in place of its AndroidHigh.plist (AndroidLow, AndroidMid,
+  // AndroidHigh, AndroidXtraHigh); empty: the game's own choice
+  std::string quality;
 };
 
 class AndroidPaths {
  public:
   explicit AndroidPaths(AndroidFolders folders) : folders_(std::move(folders)) {}
+
+  // The guest path as Android resolves it: relative to the app's folder, aliases of the shared
+  // storage and of the user's data folder made plain, "." and ".." folded.
+  static std::string canonical(std::string_view guest);
 
   // The host path of a guest path, for reading or for writing, or nothing.
   std::optional<std::filesystem::path> host(std::string_view guest, bool forWriting) const;
