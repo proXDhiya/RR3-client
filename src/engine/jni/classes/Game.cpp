@@ -18,6 +18,9 @@ constexpr std::int64_t kStorageMounted = 2;
 constexpr std::int64_t kLandscape = 2;
 constexpr std::int64_t kRotation90 = 1;
 constexpr std::int64_t kInstallTimeMs = 1'700'000'000'000;
+constexpr std::int64_t kMemoryMb = 4096;
+constexpr std::int64_t kCpuCount = 4;
+constexpr std::int64_t kCpuSpeedKhz = 2'000'000;
 
 constexpr std::string_view kPackage = "com.ea.games.r3_row";
 constexpr std::string_view kApkPath = "/data/app/com.ea.games.r3_row/base.apk";
@@ -82,9 +85,88 @@ void installGame(Vm& vm, const Device& device) {
   vm.method("com/firemonkeys/cloudcellapi/util/GetInfo", "GetIsTablet", "", answer(Value::of(0)));
   vm.method("com/firemint/realracing/GoogleNativeAdManager", "Initialise", "", nothing());
   vm.method("com/firemint/realracing/GoogleNativeAdManager", "loadAd", "", nothing());
+  vm.method(platform, "getTotalMemory", "", answer(Value::of(kMemoryMb)));
+  vm.method(platform, "GetDeviceHardware", "", text("desktop"));
+  vm.method(platform, "getLocale", "", text("en_US"));
+  vm.method(platform, "getCountry", "", text("US"));
+  vm.method(platform, "getCarrierName", "",
+            text("google"));  // the store of this build: Google Play
+  vm.method(platform, "getCarrier", "", text(""));
+  vm.method(platform, "getStringExtra", "", nothing());
+  vm.method(platform, "toggleIdleMode", "", nothing());
+  vm.method(platform, "dismissMessage", "", nothing());
+  vm.method(platform, "getScreenWidth", "",
+            [](Vm& vm, Handle, std::span<const Value>) { return Value::of(vm.screen().first); });
+  vm.method(platform, "getScreenHeight", "",
+            [](Vm& vm, Handle, std::span<const Value>) { return Value::of(vm.screen().second); });
+  vm.method(platform, "getCloudcellEnvironment", "", text("live"));  // res/values: cc_server_env
+  vm.method(platform, "getBuildDevice", "", text("desktop"));
+  vm.method(platform, "getBuildManufacturer", "", text("rr3-client"));
+  vm.method(platform, "getScreenDensityName", "", text("xhdpi"));
+  vm.method(platform, "getScreenSizeName", "", text("large"));
+  vm.method(platform, "getSupportedAbis", "", text("arm64-v8a"));
+  vm.method(platform, "getCpuCount", "", answer(Value::of(kCpuCount)));
+  vm.method(platform, "getCpuSpeed", "", answer(Value::of(kCpuSpeedKhz)));
+  vm.method(platform, "getCpuName", "", text("ARMv8"));
+  // the network: an unmetered Wi-Fi connection (bits: carrier 1, Wi-Fi 2, ethernet 4, unmetered 8)
+  vm.method(platform, "isNetworkAvailable", "", [](Vm&, Handle, std::span<const Value> a) {
+    constexpr std::int64_t kWifiEthernetUnmetered = 2 | 4 | 8;
+    return Value::of(!a.empty() && (a[0].asLong() & kWifiEthernetUnmetered) != 0 ? 1 : 0);
+  });
+  vm.method(platform, "isMobileDataAvailable", "", answer(Value::of(0)));
+  vm.method(platform, "getMobileDataType", "", text(""));
+  vm.method(platform, "isWifiAvailable", "", answer(Value::of(1)));
+  vm.method(platform, "openNetworkSettings", "", nothing());
+  vm.method(platform, "isNetworkSettingsShown", "", answer(Value::of(0)));
+  // the game's dialog, shown between frames as a desktop message box; the chosen button's callback
+  // id goes back to the game as GLView.queueEvent(MessageExecuteCallback) does
+  vm.method(platform, "showMessage", "", [](Vm& vm, Handle, std::span<const Value> a) {
+    auto textOf = [&vm](Value v) { return vm.text(v.bits).value_or(""); };
+    auto title = a.empty() ? std::string() : textOf(a[0]);
+    auto body = a.size() < 2 ? std::string() : textOf(a[1]);
+    std::vector<std::pair<std::string, std::int64_t>> buttons;
+    for (std::size_t i = 2; i < 5 && i + 3 < a.size(); ++i) {
+      auto label = textOf(a[i]);
+      if (!label.empty()) buttons.emplace_back(label, a[i + 3].asLong());
+    }
+    if (buttons.empty()) buttons.emplace_back("OK", 0);
+    vm.log("game dialog: " + title + " - " + body);
+    vm.post([&vm, title, body, buttons] {
+      std::vector<std::string> labels;
+      for (const auto& b : buttons) labels.push_back(b.first);
+      auto hit = vm.ask(title, body, labels);
+      auto id = hit >= 0 && static_cast<std::size_t>(hit) < buttons.size()
+                    ? buttons[static_cast<std::size_t>(hit)].second
+                    : 0;
+      vm.log("dialog '" + title +
+             "': " + (hit >= 0 ? labels[static_cast<std::size_t>(hit)] : std::string("closed")));
+      if (id != 0) {
+        vm.callNative(std::string(kActivity), "alertMessageExecuteCallback",
+                      vm.getStatic(std::string(kActivity), "instance").bits,
+                      {static_cast<std::uint64_t>(id)});
+      }
+    });
+    return Value{};
+  });
+  vm.method(activity, "getClassLoader", "", [](Vm& vm, Handle, std::span<const Value>) {
+    return Value::handle(vm.make({"java/lang/ClassLoader", {}, {}}));
+  });
+  for (const char* name : {"createControllerManager", "hideSplash", "setSkipOnDestroyJNI"}) {
+    vm.method(activity, name, "", nothing());
+  }
+  for (const char* name :
+       {"HasDisplayCutout", "ShouldUseDefaultDisplayCutout", "areHeadphonesConnected"}) {
+    vm.method(activity, name, "", answer(Value::of(0)));
+  }
+  vm.method("com/firemint/realracing/AudioStreamManager", "staticIsUserMusicPlaying", "",
+            answer(Value::of(0)));
+  vm.method(std::string(kInput), "enableAccelerometer", "", nothing());
+  vm.method(std::string(kInput), "enableGyroscope", "", nothing());
+  vm.method("com/firemint/realracing/GoogleNativeAdManager", "SetAdLanguageId", "", nothing());
   vm.method(std::string(kInput), "isAccelerometerAvailable", "", answer(Value::of(0)));
   vm.method(std::string(kInput), "isGyroscopeAvailable", "", answer(Value::of(0)));
-  for (const char* name : {"LoadNotifications", "CancelAllNotifications", "SaveNotifications"}) {
+  for (const char* name : {"LoadNotifications", "CancelAllNotifications", "SaveNotifications",
+                           "CancelNotification", "showNotification"}) {
     vm.method(std::string(kNotifications), name, "", nothing());
   }
 }

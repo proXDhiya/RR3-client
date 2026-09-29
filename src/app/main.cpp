@@ -96,6 +96,10 @@ void play(const std::filesystem::path& folder, bool trace) {
   }
   session.graphics([&window](const std::string& name) { return window->glFunction(name); });
   session.screen(window->width(), window->height());
+  session.asker([&window](const std::string& title, const std::string& text,
+                          const std::vector<std::string>& buttons) {
+    return window->ask(title, text, buttons);
+  });
   if (!session.start()) {
     end(false);
   }

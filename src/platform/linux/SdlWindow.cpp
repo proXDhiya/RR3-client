@@ -22,6 +22,19 @@ class SdlWindow final : public Window {
 
   void* glFunction(const std::string& name) override { return SDL_GL_GetProcAddress(name.c_str()); }
   void swap() override { SDL_GL_SwapWindow(window_); }
+  int ask(const std::string& title, const std::string& text,
+          const std::vector<std::string>& buttons) override {
+    std::vector<SDL_MessageBoxButtonData> data(buttons.size());
+    for (std::size_t i = 0; i < buttons.size(); ++i) {
+      data[i].flags = i == 0 ? static_cast<Uint32>(SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT) : 0U;
+      data[i].buttonid = static_cast<int>(i);
+      data[i].text = buttons[i].c_str();
+    }
+    SDL_MessageBoxData box{SDL_MESSAGEBOX_INFORMATION,    window_,     title.c_str(), text.c_str(),
+                           static_cast<int>(data.size()), data.data(), nullptr};
+    int hit = -1;
+    return SDL_ShowMessageBox(&box, &hit) == 0 ? hit : -1;
+  }
   std::int32_t width() const override {
     int w = 0;
     SDL_GL_GetDrawableSize(window_, &w, nullptr);

@@ -43,6 +43,8 @@ class Session {
   std::size_t frameQueue();
   // the view's size, for what Java tells of the screen
   void screen(int width, int height);
+  // how the game's dialogs are shown to the player
+  void asker(engine::jni::Vm::Ask ask);
 
   const engine::StartReport& report() const { return report_; }
 

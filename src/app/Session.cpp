@@ -149,6 +149,7 @@ bool Session::start() {
     return false;
   }
   activity_ = java_->make({std::string(kActivity), {}, {}});
+  java_->setStatic(std::string(kActivity), "instance", engine::jni::Value::handle(activity_));
   java_->natives([this](const std::string& className, const std::string& name, std::uint64_t self,
                         std::vector<std::uint64_t> integers) -> std::string {
     auto native = jni_->native(className, name);
@@ -193,6 +194,8 @@ std::size_t Session::runQueue() {
 }
 
 void Session::screen(int width, int height) { java_->screen(width, height); }
+
+void Session::asker(engine::jni::Vm::Ask ask) { java_->asker(std::move(ask)); }
 
 std::size_t Session::frameQueue() { return java_->runQueue(kQueueBudget); }
 

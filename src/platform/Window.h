@@ -29,6 +29,9 @@ class Window {
   virtual std::vector<WindowEvent> events() = 0;
   virtual std::int32_t width() const = 0;
   virtual std::int32_t height() const = 0;
+  // a message box over the window: the index of the button chosen, or -1 when closed
+  virtual int ask(const std::string& title, const std::string& text,
+                  const std::vector<std::string>& buttons) = 0;
 };
 
 // A window of this size with its context current on the calling thread, or null with the reason.

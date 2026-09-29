@@ -110,6 +110,13 @@ class Vm {
   std::size_t runQueue(std::chrono::microseconds budget);
   std::size_t queued() const;
 
+  // The game's dialog shown to the player: the button chosen (index), or -1. Without a window: -1.
+  using Ask = std::function<int(const std::string& title, const std::string& text,
+                                const std::vector<std::string>& buttons)>;
+  void asker(Ask ask);
+  int ask(const std::string& title, const std::string& text,
+          const std::vector<std::string>& buttons);
+
   // the view's size in pixels
   void screen(int width, int height);
   std::pair<int, int> screen() const;
@@ -127,6 +134,7 @@ class Vm {
   std::set<std::string> reported_;
   std::map<std::string, Value> statics_;
   NativeCall natives_;
+  Ask ask_;
   mutable std::mutex queueLock_;
   std::deque<std::function<void()>> queue_;
   std::pair<int, int> screen_{0, 0};

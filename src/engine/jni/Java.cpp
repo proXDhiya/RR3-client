@@ -221,6 +221,21 @@ std::size_t Vm::queued() const {
   return queue_.size();
 }
 
+void Vm::asker(Ask ask) {
+  std::lock_guard guard(lock_);
+  ask_ = std::move(ask);
+}
+
+int Vm::ask(const std::string& title, const std::string& text,
+            const std::vector<std::string>& buttons) {
+  Ask ask;
+  {
+    std::lock_guard guard(lock_);
+    ask = ask_;
+  }
+  return ask ? ask(title, text, buttons) : -1;
+}
+
 void Vm::screen(int width, int height) {
   std::lock_guard guard(lock_);
   screen_ = {width, height};
