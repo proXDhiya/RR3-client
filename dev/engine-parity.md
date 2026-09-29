@@ -24,20 +24,20 @@ States: `done` (built, tested, seen working on screen), `partial`, `to do`.
 |---|---|
 | Libraries loaded, relocated, initializers then JNI_OnLoad per library | done |
 | Base resources: res/xR.zip into `<external>/apk`, checksum `res/-v.md5` | done |
-| Asset cache repair: `asset_list_updates.txt` lines whose file has the listed MD5 set in `asset_list_base.txtCache.txt`, sorted, written through `.tmp`, never through a symlink | to do |
-| Overlay tweaks: `GluCentralServicesConfigProd.json` copy with `csdk.gluCentralServices.consent.timeoutMS = 500`; the overlay serves a file only when it exists as a regular file there | to do |
+| Asset cache repair: `asset_list_updates.txt` lines whose file has the listed MD5 set in `asset_list_base.txtCache.txt`, sorted, written through `.tmp`, never through a symlink | done |
+| Overlay tweaks: `GluCentralServicesConfigProd.json` copy with `csdk.gluCentralServices.consent.timeoutMS = 500`; the overlay serves a file only when it exists as a regular file there | done |
 | Missing-file repair for the 57 stand-ins (Tracks, vehicles, audio; same MD5 first, else best name match >= 0.6; plan cached in `.depot/.repairs.json`) | to do |
 | Event copies of championships, events.dat, lud.dat, retired cars, LTS layouts, event pictures into the overlay (the server's schedule drives them) | to do |
 | Folders made under the Android file system: internal files, cache, shared_prefs; external files; obb; /system/fonts | to do |
 | Device id: 16 hex characters made once per career | done |
-| Quality swap: `/eds/AndroidHigh.plist` served as `/eds/<profile>.plist` | to do |
+| Quality swap: `/eds/AndroidHigh.plist` served as `/eds/<profile>.plist` | done |
 
 ## Phase 2: runtime behaviours that differ from a plain forward
 
 | Behaviour | State |
 |---|---|
-| Path aliases: `/sdcard`, `/storage/self/primary` = `/storage/emulated/0`; `/data/user/0` = `/data/data`; relative paths under the package folder | partial |
-| Pass-through: `/dev/urandom`, `/dev/random`, `/dev/null`, `/proc/cpuinfo`, `/proc/meminfo` | to do |
+| Path aliases: `/sdcard`, `/storage/self/primary` = `/storage/emulated/0`; `/data/user/0` = `/data/data`; relative paths under the package folder | done |
+| Pass-through: `/dev/urandom`, `/dev/random`, `/dev/null`, `/proc/cpuinfo`, `/proc/meminfo` | done |
 | System properties: sdk 33, release 13, model "RR3 Desktop", device desktop, cpu abi arm64-v8a, unknown = "" | partial |
 | getauxval HWCAP 0xFF (no LSE), sysconf values (4 CPUs, 8 GiB), uid 10123 | partial |
 | getenv sees only HOME, PATH, ANDROID_ROOT, ANDROID_DATA, EXTERNAL_STORAGE, TMPDIR of the app | to do |
@@ -51,14 +51,14 @@ States: `done` (built, tested, seen working on screen), `partial`, `to do`.
 
 | Area | State |
 |---|---|
-| Platform, MainActivity, Input, notifications, AudioStreamManager | partial |
+| Platform, MainActivity, Input, notifications, AudioStreamManager, dialogs | done |
 | Font and GlyphVector on FreeType: metrics, bitmaps, paragraphs with ellipsis modes, textures in the texture's own format | to do |
 | loadTextureFromMemory (decode, flip, upload) | to do |
 | CloudCell GetInfo, CC_Component, HttpRequest (routes to the server bridge, unreachable after 1.5 s), GooglePlayWorker, FacebookWorker | to do |
-| Nimble: component sequence on the UI queue, startup broadcasts, identity, MTX empty | to do |
-| Glu: AndroidPlatform (consent answer with the birth date, timers, properties, HTTP), ads (rewarded videos per the server's setting), analytics and support off | to do |
-| UI queue run between frames (6 ms budget), Firebase callbacks after onCreate | to do |
-| java.lang and java.util collections, Date, Enum, Thread | partial |
+| Nimble: component sequence on the UI queue, startup broadcasts, identity, MTX empty | done |
+| Glu: AndroidPlatform (consent answer with the birth date, timers, properties, HTTP), ads (rewarded videos per the server's setting), analytics and support off | done (consent answer still to check) |
+| UI queue run between frames (6 ms budget), Firebase callbacks after onCreate | partial (queue done) |
+| java.lang and java.util collections, Date, Enum, Thread | done |
 | ControllerManager (keyboard and gamepads), text input fields, deep links | to do |
 
 ## Phase 4: graphics
