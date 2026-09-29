@@ -116,11 +116,14 @@ add_library(rr3-engine STATIC
   src/engine/jni/Jni.cpp
   src/engine/jni/classes/Language.cpp
   src/engine/jni/classes/Game.cpp
+  src/engine/jni/classes/Collections.cpp
+  src/engine/jni/classes/Glu.cpp
+  src/engine/jni/classes/Nimble.cpp
   src/engine/application/LoadGame.cpp
   src/engine/application/StartGame.cpp)
 target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-engine PUBLIC src)
-target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic)
+target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic nlohmann_json::nlohmann_json)
 
 add_executable(rr3-client src/app/main.cpp src/app/Session.cpp)
 target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
@@ -138,7 +141,8 @@ add_executable(rr3-client-tests
   tests/engine/AndroidPathsTest.cpp
   tests/engine/JniTest.cpp
   tests/engine/GlesTest.cpp
-  tests/gamefiles/PrepareTest.cpp)
+  tests/gamefiles/PrepareTest.cpp
+  tests/engine/JavaClassesTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE

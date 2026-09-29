@@ -186,8 +186,7 @@ std::uint64_t Jni::fieldId(FieldId field) {
 }
 
 void Jni::staticField(const std::string& className, const std::string& name, Value value) {
-  std::lock_guard guard(lock_);
-  statics_[className + "." + name] = value;
+  vm_.setStatic(className, name, value);
 }
 
 std::optional<std::uintptr_t> Jni::native(const std::string& className,
@@ -362,21 +361,16 @@ void Jni::install() {
     entry(kGetStaticField + t, "GetStatic" + type + "Field", [this, field, code](Call& c) {
       auto f = field(c.u64(2));
       Value v{};
-      if (f) {
-        std::lock_guard guard(lock_);
-        auto found = statics_.find(f->className + "." + f->name);
-        if (found != statics_.end()) v = found->second;
-      }
+      if (f) v = vm_.getStatic(f->className, f->name);
       answer(c, code, v);
     });
     entry(kSetStaticField + t, "SetStatic" + type + "Field", [this, field, code](Call& c) {
       auto f = field(c.u64(2));
       if (f) {
-        std::lock_guard guard(lock_);
-        statics_[f->className + "." + f->name] = code == 'F'
-                                                     ? Value{c.registers().v(0) & 0xFFFFFFFFU}
-                                                 : code == 'D' ? Value{c.registers().v(0)}
-                                                               : Value{c.u64(3)};
+        vm_.setStatic(f->className, f->name,
+                      code == 'F'   ? Value{c.registers().v(0) & 0xFFFFFFFFU}
+                      : code == 'D' ? Value{c.registers().v(0)}
+                                    : Value{c.u64(3)});
       }
     });
   }

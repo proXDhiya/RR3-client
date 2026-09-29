@@ -95,6 +95,7 @@ void play(const std::filesystem::path& folder, bool trace) {
     end(false);
   }
   session.graphics([&window](const std::string& name) { return window->glFunction(name); });
+  session.screen(window->width(), window->height());
   if (!session.start()) {
     end(false);
   }
@@ -128,6 +129,7 @@ void play(const std::filesystem::path& folder, bool trace) {
           step("onTouchEndJNI", {0, 1}, {event.x, event.y});
           break;
         case Kind::Resize:
+          session.screen(event.width, event.height);
           step("onViewChangedJNI",
                {static_cast<std::uint64_t>(event.width), static_cast<std::uint64_t>(event.height),
                 kLandscape, kRotation90});
@@ -136,6 +138,7 @@ void play(const std::filesystem::path& folder, bool trace) {
           break;
       }
     }
+    session.frameQueue();
     step("onViewRenderJNI", {kLandscape, kRotation90});
     window->swap();
   }

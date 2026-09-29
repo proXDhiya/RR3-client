@@ -75,6 +75,13 @@ void installGame(Vm& vm, const Device& device) {
   vm.method(activity, "getScreenOrientation", "", answer(Value::of(kLandscape)));
   vm.method(activity, "getScreenRotation", "", answer(Value::of(kRotation90)));
 
+  // services left out on purpose answer as on a phone where they are switched off
+  for (const char* name : {"setCrashlyticsString", "setCrashlyticsInt", "OnLegalOptOutChanged"}) {
+    vm.method(platform, name, "", nothing());
+  }
+  vm.method("com/firemonkeys/cloudcellapi/util/GetInfo", "GetIsTablet", "", answer(Value::of(0)));
+  vm.method("com/firemint/realracing/GoogleNativeAdManager", "Initialise", "", nothing());
+  vm.method("com/firemint/realracing/GoogleNativeAdManager", "loadAd", "", nothing());
   vm.method(std::string(kInput), "isAccelerometerAvailable", "", answer(Value::of(0)));
   vm.method(std::string(kInput), "isGyroscopeAvailable", "", answer(Value::of(0)));
   for (const char* name : {"LoadNotifications", "CancelAllNotifications", "SaveNotifications"}) {

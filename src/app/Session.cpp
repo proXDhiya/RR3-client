@@ -71,6 +71,12 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
       [](const std::string& text) { std::cout << "[java] " << text << "\n"; });
   engine::jni::installLanguage(*java_);
   engine::jni::installGame(*java_, {deviceId(profile_), version_.value_or("")});
+  engine::jni::installCollections(*java_);
+  // rewarded videos are on, the reference's default, until the server bridge brings the setting
+  engine::jni::Services services{deviceId(profile_), version_.value_or(""),
+                                 profile_ / "internal" / "shared_prefs", true};
+  engine::jni::installGlu(*java_, services);
+  engine::jni::installNimble(*java_, services);
   jni_ = std::make_unique<engine::jni::Jni>(*runtime_, *memory_, *java_);
   auto source = [this](const std::string& name) {
     return game_.apkEntry(std::string(kLibraryFolder) + name);
@@ -143,6 +149,14 @@ bool Session::start() {
     return false;
   }
   activity_ = java_->make({std::string(kActivity), {}, {}});
+  java_->natives([this](const std::string& className, const std::string& name, std::uint64_t self,
+                        std::vector<std::uint64_t> integers) -> std::string {
+    auto native = jni_->native(className, name);
+    if (!native) {
+      return "the game has no native method " + className + "." + name;
+    }
+    return start_->callNative(*native, jni_->env(), self, integers);
+  });
   jni_->exports([this](const std::string& symbol) -> std::uintptr_t {
     for (const auto& [name, library] : report_.game.libraries) {
       auto found = library.exports.find(symbol);
@@ -163,8 +177,24 @@ bool Session::start() {
     }
     std::cout << "MainActivity." << name << " ran\n";
   }
+  // what the activity's start queued for the UI thread (Nimble's startup among it)
+  auto ran = runQueue();
+  std::cout << "UI queue: " << ran << " tasks ran\n";
   return true;
 }
+
+std::size_t Session::runQueue() {
+  std::size_t total = 0;
+  // a task may queue more: run rounds until nothing is left, as many frames would
+  for (int round = 0; round < kQueueRounds && java_->queued() > 0; ++round) {
+    total += java_->runQueue(kQueueBudget);
+  }
+  return total;
+}
+
+void Session::screen(int width, int height) { java_->screen(width, height); }
+
+std::size_t Session::frameQueue() { return java_->runQueue(kQueueBudget); }
 
 std::string Session::activity(const std::string& name, std::vector<std::uint64_t> integers,
                               const std::vector<float>& floats) {

@@ -2,6 +2,7 @@
 // side, the libraries loaded and the activity started. Commands of the program build on it.
 #pragma once
 
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -38,7 +39,15 @@ class Session {
   std::string activity(const std::string& name, std::vector<std::uint64_t> integers = {},
                        const std::vector<float>& floats = {});
 
+  // the UI thread's work, between two frames: at most the frame budget
+  std::size_t frameQueue();
+  // the view's size, for what Java tells of the screen
+  void screen(int width, int height);
+
   const engine::StartReport& report() const { return report_; }
+
+  static constexpr std::chrono::microseconds kQueueBudget{6000};  // as the reference: 6 ms a frame
+  static constexpr int kQueueRounds = 50;
 
  private:
   std::filesystem::path folder_;
@@ -52,6 +61,8 @@ class Session {
   std::unique_ptr<engine::jni::Vm> java_;
   std::unique_ptr<engine::jni::Jni> jni_;
   std::unique_ptr<engine::StartGame> start_;
+  std::size_t runQueue();  // everything queued, in rounds
+
   engine::StartReport report_;
   std::uint64_t activity_ = 0;
 };

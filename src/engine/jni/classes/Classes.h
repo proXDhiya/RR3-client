@@ -1,7 +1,10 @@
 // The Java classes the game calls, implemented on the host, one install function per area.
 #pragma once
 
+#include <filesystem>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "engine/jni/Java.h"
 
@@ -17,5 +20,24 @@ struct Device {
 
 // com.firemint.realracing: MainActivity, Platform, Input, LocalNotificationsCenter
 void installGame(Vm& vm, const Device& device);
+
+// java.util maps, lists, sets, iterators, Date and the boxed numbers
+void installCollections(Vm& vm);
+Handle makeMap(Vm& vm, const std::vector<std::pair<std::string, std::string>>& values);
+Handle makeList(Vm& vm, std::vector<Handle> values);
+bool sameKey(Vm& vm, Handle a, Handle b);  // strings by text, boxes by value, others by identity
+
+// What the SDKs inside the game are told.
+struct Services {
+  std::string deviceUid;
+  std::string appVersion;
+  std::filesystem::path sharedPreferences;  // host folder of the app's shared preferences
+  bool rewardedVideos = false;              // the server's setting: videos granted at once
+};
+
+// Glu: central services platform, ads, analytics and customer support switched off
+void installGlu(Vm& vm, const Services& services);
+// EA Nimble: components, the offline startup, environment, persistence, MTX empty, no push
+void installNimble(Vm& vm, const Services& services);
 
 }  // namespace rr3::engine::jni

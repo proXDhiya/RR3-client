@@ -156,3 +156,79 @@ Signature Signature::parse(const std::string& text) {
 }
 
 }  // namespace rr3::engine::jni
+
+namespace rr3::engine::jni {
+
+Value Vm::callJava(Handle self, const std::string& name, std::span<const Value> arguments) {
+  const auto* method = find(classOf(self), name, "");
+  return method == nullptr ? Value{} : (*method)(*this, self, arguments);
+}
+
+void Vm::setStatic(const std::string& className, const std::string& name, Value value) {
+  std::lock_guard guard(lock_);
+  statics_[className + "." + name] = value;
+}
+
+Value Vm::getStatic(const std::string& className, const std::string& name) const {
+  std::lock_guard guard(lock_);
+  auto found = statics_.find(className + "." + name);
+  return found == statics_.end() ? Value{} : found->second;
+}
+
+void Vm::natives(NativeCall call) {
+  std::lock_guard guard(lock_);
+  natives_ = std::move(call);
+}
+
+std::string Vm::callNative(const std::string& className, const std::string& name, Handle self,
+                           std::vector<std::uint64_t> integers) {
+  NativeCall call;
+  {
+    std::lock_guard guard(lock_);
+    call = natives_;
+  }
+  if (!call) return "no game to call " + className + "." + name;
+  auto stopped = call(className, name, self, std::move(integers));
+  if (!stopped.empty()) log("native " + className + "." + name + " stopped: " + stopped);
+  return stopped;
+}
+
+void Vm::post(std::function<void()> work) {
+  std::lock_guard guard(queueLock_);
+  queue_.push_back(std::move(work));
+}
+
+std::size_t Vm::runQueue(std::chrono::microseconds budget) {
+  auto deadline = std::chrono::steady_clock::now() + budget;
+  std::size_t ran = 0;
+  for (;;) {
+    std::function<void()> work;
+    {
+      std::lock_guard guard(queueLock_);
+      if (queue_.empty()) break;
+      work = std::move(queue_.front());
+      queue_.pop_front();
+    }
+    work();
+    ++ran;
+    if (std::chrono::steady_clock::now() >= deadline) break;
+  }
+  return ran;
+}
+
+std::size_t Vm::queued() const {
+  std::lock_guard guard(queueLock_);
+  return queue_.size();
+}
+
+void Vm::screen(int width, int height) {
+  std::lock_guard guard(lock_);
+  screen_ = {width, height};
+}
+
+std::pair<int, int> Vm::screen() const {
+  std::lock_guard guard(lock_);
+  return screen_;
+}
+
+}  // namespace rr3::engine::jni

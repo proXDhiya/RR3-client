@@ -68,7 +68,6 @@ class Jni {
   std::map<std::string, std::uint64_t> methodIds_;
   std::map<std::uint64_t, FieldId> fields_;
   std::map<std::string, std::uint64_t> fieldIds_;
-  std::map<std::string, Value> statics_;
   std::map<std::string, std::uintptr_t> natives_;
   std::function<std::uintptr_t(const std::string&)> exports_;
   std::uint64_t nextId_ = 0x1000;

@@ -2,7 +2,9 @@
 // methods the game calls, implemented on the host. The game sees an object as an opaque handle.
 #pragma once
 
+#include <chrono>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -45,7 +47,11 @@ struct DirectBuffer {
 
 struct Object {
   std::string className;  // java/lang/String
-  std::variant<std::monostate, std::string, PrimitiveArray, std::vector<Handle>, DirectBuffer> data;
+  // a string, a primitive array, an object array (also the items of a list, a set or an iterator),
+  // a direct buffer, or the entries of a map
+  std::variant<std::monostate, std::string, PrimitiveArray, std::vector<Handle>, DirectBuffer,
+               std::vector<std::pair<Handle, Handle>>>
+      data;
   std::map<std::string, Value> fields;
 };
 
@@ -78,10 +84,35 @@ class Vm {
   // the host method for this call, searched in the class, then its superclasses
   const Method* find(const std::string& className, const std::string& name,
                      const std::string& signature) const;
+  // a host method run from the host, on an object, by name (any signature); the default when none
+  Value callJava(Handle self, const std::string& name, std::span<const Value> arguments);
   // a Java call nobody implemented: logged once, answered with the type's default
   void unknown(const std::string& className, const std::string& name, const std::string& signature);
 
   void log(const std::string& text) { log_(text); }
+
+  // static fields of the Java classes
+  void setStatic(const std::string& className, const std::string& name, Value value);
+  Value getStatic(const std::string& className, const std::string& name) const;
+
+  // A native method of the game called from Java (a callback, a broadcast, a component step), with
+  // its integer arguments: empty when it returned, else why it stopped.
+  using NativeCall =
+      std::function<std::string(const std::string& className, const std::string& name, Handle self,
+                                std::vector<std::uint64_t> integers)>;
+  void natives(NativeCall call);
+  std::string callNative(const std::string& className, const std::string& name, Handle self,
+                         std::vector<std::uint64_t> integers);
+
+  // Work Java does on the app's UI thread: queued from any thread, run by the frame loop between
+  // frames for at most `budget`. Returns how many ran.
+  void post(std::function<void()> work);
+  std::size_t runQueue(std::chrono::microseconds budget);
+  std::size_t queued() const;
+
+  // the view's size in pixels
+  void screen(int width, int height);
+  std::pair<int, int> screen() const;
 
  private:
   std::vector<std::string> chain(const std::string& className) const;
@@ -94,6 +125,11 @@ class Vm {
   std::map<Handle, std::string> classNames_;
   std::map<Handle, std::unique_ptr<Object>> objects_;
   std::set<std::string> reported_;
+  std::map<std::string, Value> statics_;
+  NativeCall natives_;
+  mutable std::mutex queueLock_;
+  std::deque<std::function<void()>> queue_;
+  std::pair<int, int> screen_{0, 0};
   Handle next_ = 0x10;  // handles step by 16: never 0, aligned like pointers
 };
 
