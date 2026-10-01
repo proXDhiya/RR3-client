@@ -77,7 +77,11 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
                                  profile_ / "internal" / "shared_prefs", true};
   engine::jni::installGlu(*java_, services);
   engine::jni::installNimble(*java_, services);
+  engine::jni::installText(
+      *java_, {[this](const std::string& guest) { return paths_->host(guest, false); },
+               [this](const std::string& name) { return procAddress_ ? procAddress_(name) : nullptr; }});
   jni_ = std::make_unique<engine::jni::Jni>(*runtime_, *memory_, *java_);
+  jni_->traceJava(platform::current()->aid("RR3_JAVA_TRACE") == "1");
   auto source = [this](const std::string& name) {
     return game_.apkEntry(std::string(kLibraryFolder) + name);
   };
@@ -96,6 +100,7 @@ bool Session::ready(std::string& why) const {
 }
 
 void Session::graphics(const std::function<void*(const std::string&)>& procAddress) {
+  procAddress_ = procAddress;
   engine::gles::install(*runtime_, procAddress);
 }
 
@@ -177,14 +182,24 @@ bool Session::start() {
       return false;
     }
     std::cout << "MainActivity." << name << " ran\n";
+    if (name == "onCreateJNI") {
+      // onCreate starts Firebase tasks: offline they finish unsuccessfully, on the UI thread
+      java_->post([this] { report("onFirebaseRemoteConfigFetched", activity("onFirebaseRemoteConfigFetched", {0})); });
+      java_->post([this] {
+        report("onFirebaseAuthTokenFetched", activity("onFirebaseAuthTokenFetched", {java_->string("")}));
+      });
+    }
   }
-  // what the activity's start queued for the UI thread (Nimble's startup among it)
-  auto ran = runQueue();
-  std::cout << "UI queue: " << ran << " tasks ran\n";
+  // what the start queued for the UI thread runs between frames, from the first frame on, as on
+  // a device: the Firebase answers reach the game once its view exists
   return true;
 }
 
-std::size_t Session::runQueue() {
+void Session::report(const std::string& name, const std::string& stopped) {
+  std::cout << "MainActivity." << name << (stopped.empty() ? " ran" : " stopped: " + stopped) << "\n";
+}
+
+std::size_t Session::drainQueue() {
   std::size_t total = 0;
   // a task may queue more: run rounds until nothing is left, as many frames would
   for (int round = 0; round < kQueueRounds && java_->queued() > 0; ++round) {

@@ -2,6 +2,8 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -39,5 +41,16 @@ struct Services {
 void installGlu(Vm& vm, const Services& services);
 // EA Nimble: components, the offline startup, environment, persistence, MTX empty, no push
 void installNimble(Vm& vm, const Services& services);
+
+// What the text classes reach outside the Java model.
+struct TextServices {
+  // the host file of an Android path, none when it does not exist
+  std::function<std::optional<std::filesystem::path>(const std::string&)> file;
+  // a GL function of the game's context, null before the window exists
+  std::function<void*(const std::string&)> glFunction;
+};
+
+// Font and GlyphVector: Android's text on FreeType, textures in the game's GL context
+void installText(Vm& vm, TextServices services);
 
 }  // namespace rr3::engine::jni

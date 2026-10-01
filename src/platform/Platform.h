@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <string>
 
 namespace rr3::platform {
 
@@ -18,6 +19,8 @@ class Platform {
  public:
   virtual ~Platform() = default;
   virtual Folders folders() const = 0;
+  // a test or debug aid set in the environment (RR3_SHOTS, RR3_JAVA_TRACE), empty when unset
+  virtual std::string aid(const std::string& name) const = 0;
 };
 
 // The platform of the system the client was built for.

@@ -25,6 +25,10 @@ std::filesystem::path xdg(const char* variable, const std::filesystem::path& fal
 
 class LinuxPlatform final : public Platform {
  public:
+  std::string aid(const std::string& name) const override {
+    const char* value = std::getenv(name.c_str());
+    return value == nullptr ? std::string() : std::string(value);
+  }
   Folders folders() const override {
     auto state = xdg("XDG_STATE_HOME", std::filesystem::path(".local") / "state");
     return {xdg("XDG_DATA_HOME", std::filesystem::path(".local") / "share"),

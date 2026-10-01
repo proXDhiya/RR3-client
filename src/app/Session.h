@@ -39,6 +39,8 @@ class Session {
   std::string activity(const std::string& name, std::vector<std::uint64_t> integers = {},
                        const std::vector<float>& floats = {});
 
+  // everything the UI thread has queued, in rounds (without a window: after the start)
+  std::size_t drainQueue();
   // the UI thread's work, between two frames: at most the frame budget
   std::size_t frameQueue();
   // the view's size, for what Java tells of the screen
@@ -63,7 +65,8 @@ class Session {
   std::unique_ptr<engine::jni::Vm> java_;
   std::unique_ptr<engine::jni::Jni> jni_;
   std::unique_ptr<engine::StartGame> start_;
-  std::size_t runQueue();  // everything queued, in rounds
+  std::function<void*(const std::string&)> procAddress_;  // the window's GL, once it exists
+  static void report(const std::string& name, const std::string& stopped);
 
   engine::StartReport report_;
   std::uint64_t activity_ = 0;

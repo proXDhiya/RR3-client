@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdlib>
 #include <cstring>
 
 #include "engine/runtime/libc/Format.h"
@@ -204,6 +203,7 @@ std::optional<std::uintptr_t> Jni::native(const std::string& className,
 }
 
 Value Jni::invoke(const MethodId& method, Handle self, const std::vector<Value>& arguments) {
+  if (traceJava_) vm_.log("java " + method.className + "." + method.name + method.signature);
   auto cls = method.isStatic || self == 0 ? method.className : vm_.classOf(self);
   if (const auto* body = vm_.find(cls, method.name, method.signature)) {
     return (*body)(vm_, self, arguments);

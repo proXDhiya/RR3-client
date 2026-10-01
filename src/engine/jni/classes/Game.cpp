@@ -151,6 +151,10 @@ void installGame(Vm& vm, const Device& device) {
   vm.method(activity, "getClassLoader", "", [](Vm& vm, Handle, std::span<const Value>) {
     return Value::handle(vm.make({"java/lang/ClassLoader", {}, {}}));
   });
+  // ARCore: UNSUPPORTED_DEVICE_NOT_CAPABLE, a final answer (the unknown ones make the game ask again)
+  constexpr std::int64_t kArNotCapable = 100;
+  vm.method("com/google/ar/core/ArCoreApkJniAdapter", "checkAvailability", "",
+            answer(Value::of(kArNotCapable)));
   for (const char* name : {"createControllerManager", "hideSplash", "setSkipOnDestroyJNI"}) {
     vm.method(activity, name, "", nothing());
   }

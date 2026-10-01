@@ -17,6 +17,8 @@ namespace rr3::engine::jni {
 
 class Jni {
  public:
+  // debug: every Java call the game makes, in the log
+  void traceJava(bool on) { traceJava_ = on; }
   Jni(Runtime& runtime, platform::Memory& memory, Vm& vm);
   ~Jni();
   Jni(const Jni&) = delete;
@@ -38,6 +40,7 @@ class Jni {
   static constexpr std::uint32_t kVersion = 0x00010006;  // JNI_VERSION_1_6
 
  private:
+  bool traceJava_ = false;
   struct MethodId {
     std::string className;
     std::string name;

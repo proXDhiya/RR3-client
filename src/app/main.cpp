@@ -5,8 +5,10 @@
 //   rr3-client start-game [--trace] [folder] loads and starts the game without a window
 //   rr3-client play [--trace] [folder]       plays the game in a window
 // Exit code 0: done. 1: the game data is incomplete or the game stopped. 2: wrong use.
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <span>
 #include <string_view>
@@ -17,6 +19,7 @@
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "platform/Memory.h"
+#include "platform/Platform.h"
 #include "platform/Window.h"
 
 namespace {
@@ -72,7 +75,11 @@ void startGame(const std::filesystem::path& folder, bool trace) {
     std::cout << why;
     end(false);
   }
-  end(session.start());
+  if (!session.start()) {
+    end(false);
+  }
+  std::cout << "UI queue: " << session.drainQueue() << " tasks ran\n";
+  end(true);
 }
 
 #ifdef RR3_WINDOW
@@ -81,6 +88,68 @@ constexpr std::uint64_t kLandscape = 2;
 constexpr std::uint64_t kRotation90 = 1;
 constexpr std::int32_t kWidth = 1280;
 constexpr std::int32_t kHeight = 720;
+
+// Test aid: with RR3_SHOTS=<folder>, the frame is saved there every 10 seconds as shot-<s>.ppm
+class Shots {
+ public:
+  explicit Shots(rr3::platform::Window& window) : window_(window) {
+    auto folder = rr3::platform::current()->aid("RR3_SHOTS");
+    if (!folder.empty()) {
+      folder_ = folder;
+      std::filesystem::create_directories(folder_);
+      read_ = reinterpret_cast<ReadPixels>(window.glFunction("glReadPixels"));
+    }
+  }
+  void frame() {
+    if (read_ == nullptr) return;
+    auto seconds = std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - start_).count();
+    if (seconds < next_) return;
+    next_ = seconds + kEvery;
+    int w = window_.width();
+    int h = window_.height();
+    std::vector<unsigned char> rgba(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
+    read_(0, 0, w, h, kRgba, kUnsignedByte, rgba.data());
+    std::ofstream out(folder_ / ("shot-" + std::to_string(seconds) + ".ppm"), std::ios::binary);
+    out << "P6\n" << w << " " << h << "\n255\n";
+    for (int y = h - 1; y >= 0; --y) {
+      for (int x = 0; x < w; ++x) {
+        out.write(reinterpret_cast<const char*>(&rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)) * 4]), 3);
+      }
+    }
+  }
+
+ private:
+  using Clock = std::chrono::steady_clock;
+  using ReadPixels = void (*)(int, int, int, int, unsigned, unsigned, void*);
+  static constexpr unsigned kRgba = 0x1908;
+  static constexpr unsigned kUnsignedByte = 0x1401;
+  static constexpr long kEvery = 10;
+  rr3::platform::Window& window_;
+  std::filesystem::path folder_;
+  ReadPixels read_ = nullptr;
+  Clock::time_point start_ = Clock::now();
+  long next_ = 0;
+};
+
+// the frame rate, on the output every 10 seconds
+class FrameRate {
+ public:
+  void frame() {
+    ++frames_;
+    auto now = Clock::now();
+    auto passed = std::chrono::duration<double>(now - since_).count();
+    if (passed < kEvery) return;
+    std::cout << "fps " << static_cast<int>(frames_ / passed) << "\n" << std::flush;
+    frames_ = 0;
+    since_ = now;
+  }
+
+ private:
+  using Clock = std::chrono::steady_clock;
+  static constexpr double kEvery = 10.0;
+  Clock::time_point since_ = Clock::now();
+  int frames_ = 0;
+};
 
 void play(const std::filesystem::path& folder, bool trace) {
   rr3::app::Session session(folder, trace);
@@ -104,8 +173,8 @@ void play(const std::filesystem::path& folder, bool trace) {
     end(false);
   }
   auto step = [&session](const std::string& name, std::vector<std::uint64_t> ints = {},
-                         std::vector<float> floats = {}) {
-    auto stopped = session.activity(name, std::move(ints), std::move(floats));
+                         const std::vector<float>& floats = {}) {
+    auto stopped = session.activity(name, std::move(ints), floats);
     if (!stopped.empty()) {
       std::cout << "MainActivity." << name << " stopped: " << stopped << "\n";
       end(false);
@@ -116,6 +185,8 @@ void play(const std::filesystem::path& folder, bool trace) {
                             static_cast<std::uint64_t>(window->height()), kLandscape, kRotation90});
   step("onWindowFocusChangedJNI", {1});
   std::cout << "playing\n";
+  Shots shots(*window);
+  FrameRate rate;
   for (;;) {
     for (const auto& event : window->events()) {
       using Kind = rr3::platform::WindowEvent::Kind;
@@ -144,6 +215,8 @@ void play(const std::filesystem::path& folder, bool trace) {
     }
     session.frameQueue();
     step("onViewRenderJNI", {kLandscape, kRotation90});
+    shots.frame();
+    rate.frame();
     window->swap();
   }
 }

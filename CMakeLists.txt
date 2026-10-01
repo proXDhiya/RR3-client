@@ -44,7 +44,33 @@ FetchContent_Declare(json
   URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d
   SYSTEM)
 
-FetchContent_MakeAvailable(dynarmic googletest json)
+
+# FreeType and HarfBuzz: the game's text, measured and drawn on the same pixels as the reference, pinned
+set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
+FetchContent_Declare(freetype
+  GIT_REPOSITORY https://github.com/freetype/freetype.git
+  GIT_TAG 0a0221a1347e2f1e07c395263540026e9a0aa7c7 # VER-2-14-3
+  SYSTEM)
+FetchContent_Declare(harfbuzz
+  GIT_REPOSITORY https://github.com/harfbuzz/harfbuzz.git
+  GIT_TAG 56feae4035bdd48f62ba2b8d8c16232d4d89b3a4 # 14.2.1
+  SYSTEM)
+
+FetchContent_MakeAvailable(dynarmic googletest json freetype)
+FetchContent_GetProperties(harfbuzz)
+if(NOT harfbuzz_POPULATED)
+  FetchContent_Populate(harfbuzz)
+endif()
+# HarfBuzz as one amalgamated source on the fetched FreeType
+add_library(rr3-harfbuzz STATIC ${harfbuzz_SOURCE_DIR}/src/harfbuzz.cc)
+target_include_directories(rr3-harfbuzz SYSTEM PUBLIC ${harfbuzz_SOURCE_DIR}/src)
+target_compile_definitions(rr3-harfbuzz PRIVATE HAVE_FREETYPE=1)
+target_link_libraries(rr3-harfbuzz PUBLIC freetype)
+set_target_properties(rr3-harfbuzz PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # the window needs the X11 extension headers (README): without them the client builds without it
 find_path(RR3_XEXT_HEADER X11/extensions/Xext.h)
@@ -119,11 +145,13 @@ add_library(rr3-engine STATIC
   src/engine/jni/classes/Collections.cpp
   src/engine/jni/classes/Glu.cpp
   src/engine/jni/classes/Nimble.cpp
+  src/engine/jni/classes/Text.cpp
   src/engine/application/LoadGame.cpp
-  src/engine/application/StartGame.cpp)
+  src/engine/application/StartGame.cpp
+  src/engine/text/Font.cpp)
 target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-engine PUBLIC src)
-target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic nlohmann_json::nlohmann_json)
+target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic nlohmann_json::nlohmann_json rr3-harfbuzz freetype)
 
 add_executable(rr3-client src/app/main.cpp src/app/Session.cpp)
 target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
@@ -142,7 +170,8 @@ add_executable(rr3-client-tests
   tests/engine/JniTest.cpp
   tests/engine/GlesTest.cpp
   tests/gamefiles/PrepareTest.cpp
-  tests/engine/JavaClassesTest.cpp)
+  tests/engine/JavaClassesTest.cpp
+  tests/engine/TextTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE
@@ -157,7 +186,8 @@ add_custom_command(OUTPUT ${RR3_SAMPLE_LIBRARY}
   DEPENDS ${CMAKE_SOURCE_DIR}/tests/engine/guest/sample.c)
 add_custom_target(rr3-sample-library DEPENDS ${RR3_SAMPLE_LIBRARY})
 add_dependencies(rr3-client-tests rr3-sample-library)
-target_compile_definitions(rr3-client-tests PRIVATE RR3_SAMPLE_LIBRARY="${RR3_SAMPLE_LIBRARY}")
+target_compile_definitions(rr3-client-tests PRIVATE RR3_SAMPLE_LIBRARY="${RR3_SAMPLE_LIBRARY}"
+  RR3_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 include(GoogleTest)
 gtest_discover_tests(rr3-client-tests)
