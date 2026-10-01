@@ -14,6 +14,7 @@
 #include "engine/runtime/AndroidPaths.h"
 #include "engine/runtime/libc/Families.h"
 #include "platform/Files.h"
+#include "platform/Network.h"
 
 namespace rr3::engine::libc {
 
@@ -45,6 +46,12 @@ class Descriptors {
   // A pipe in memory: [read end, write end], or a negative errno.
   std::pair<std::int64_t, std::int64_t> pipe();
 
+  // the game's sockets: a socket of the PC's network, given a descriptor of the game
+  void network(platform::Network* network) { network_ = network; }
+  platform::Network* network() const { return network_; }
+  std::int64_t addSocket(std::int64_t handle);
+  std::optional<std::int64_t> socket(std::int64_t descriptor) const;
+
   platform::Files& files() { return files_; }
   const AndroidPaths& paths() const { return paths_; }
 
@@ -71,6 +78,8 @@ class Descriptors {
   };
   std::optional<PipeEnd> pipeEnd(std::int64_t descriptor) const;
   std::map<std::int64_t, PipeEnd> pipes_;
+  platform::Network* network_ = nullptr;
+  std::map<std::int64_t, std::int64_t> sockets_;  // guest descriptor -> network handle
 };
 
 }  // namespace rr3::engine::libc

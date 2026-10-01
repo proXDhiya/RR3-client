@@ -32,6 +32,20 @@ std::pair<std::int64_t, std::int64_t> Descriptors::pipe() {
   return {reader, writer};
 }
 
+std::int64_t Descriptors::addSocket(std::int64_t handle) {
+  std::lock_guard guard(lock_);
+  auto descriptor = next_++;
+  sockets_[descriptor] = handle;
+  return descriptor;
+}
+
+std::optional<std::int64_t> Descriptors::socket(std::int64_t descriptor) const {
+  std::lock_guard guard(lock_);
+  auto found = sockets_.find(descriptor);
+  if (found == sockets_.end()) return std::nullopt;
+  return found->second;
+}
+
 std::optional<std::int64_t> Descriptors::handle(std::int64_t descriptor) const {
   std::lock_guard guard(lock_);
   auto found = handles_.find(descriptor);
@@ -76,6 +90,9 @@ std::int64_t Descriptors::read(std::int64_t descriptor, void* buffer, std::uint6
   if (descriptor >= 0 && descriptor < kConsole) {
     return 0;
   }
+  if (auto s = socket(descriptor)) {
+    return network_->receive(*s, buffer, bytes, 0, nullptr, nullptr);
+  }
   if (auto end = pipeEnd(descriptor)) {
     if (end->writer) {
       return -EBADF;
@@ -103,6 +120,9 @@ std::int64_t Descriptors::write(std::int64_t descriptor, const void* buffer, std
            text);
     }
     return static_cast<std::int64_t>(bytes);
+  }
+  if (auto s = socket(descriptor)) {
+    return network_->send(*s, buffer, bytes, 0, nullptr, 0);
   }
   if (auto end = pipeEnd(descriptor)) {
     if (!end->writer) {
@@ -148,6 +168,12 @@ std::int64_t Descriptors::close(std::int64_t descriptor) {
       (end.writer ? end.pipe->writerOpen : end.pipe->readerOpen) = false;
       end.pipe->changed.notify_all();
       return 0;
+    }
+    auto sock = sockets_.find(descriptor);
+    if (sock != sockets_.end()) {
+      h = sock->second;
+      sockets_.erase(sock);
+      return network_->close(h);
     }
     auto found = handles_.find(descriptor);
     if (found == handles_.end()) {

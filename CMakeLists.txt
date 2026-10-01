@@ -87,7 +87,8 @@ set(RR3_WARNINGS -Wall -Wextra -Wpedantic -Werror)
 
 # platform: everything that depends on the operating system, one implementation per system
 add_library(rr3-platform STATIC
-  src/platform/linux/LinuxPlatform.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxFiles.cpp)
+  src/platform/linux/LinuxPlatform.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxFiles.cpp
+  src/platform/linux/LinuxNetwork.cpp)
 target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-platform PUBLIC src)
 if(RR3_WINDOW)
@@ -138,6 +139,7 @@ add_library(rr3-engine STATIC
   src/engine/runtime/libc/Scan.cpp
   src/engine/runtime/libc/Dynamic.cpp
   src/engine/runtime/libc/Addresses.cpp
+  src/engine/runtime/libc/Network.cpp
   src/engine/jni/Java.cpp
   src/engine/jni/Jni.cpp
   src/engine/jni/classes/Language.cpp
@@ -171,7 +173,8 @@ add_executable(rr3-client-tests
   tests/engine/GlesTest.cpp
   tests/gamefiles/PrepareTest.cpp
   tests/engine/JavaClassesTest.cpp
-  tests/engine/TextTest.cpp)
+  tests/engine/TextTest.cpp
+  tests/engine/NetworkTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE
