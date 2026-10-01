@@ -1,6 +1,7 @@
 // The Java classes the game calls, implemented on the host, one install function per area.
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -41,6 +42,26 @@ struct Services {
 void installGlu(Vm& vm, const Services& services);
 // EA Nimble: components, the offline startup, environment, persistence, MTX empty, no push
 void installNimble(Vm& vm, const Services& services);
+
+// An answer of the server bridge to one of the game's HTTP requests.
+struct HttpResponse {
+  std::int64_t status = 0;
+  std::vector<std::pair<std::string, std::string>> headers;
+  std::vector<std::uint8_t> body;
+};
+
+// What CloudCell's Java side reaches outside the Java model.
+struct CloudCellServices {
+  std::string deviceUid;
+  // the server bridge: none when it cannot answer (the host is then unreachable for the game)
+  std::function<std::optional<HttpResponse>(const std::string& method, const std::string& url,
+                                            const std::vector<std::pair<std::string, std::string>>& headers,
+                                            const std::vector<std::uint8_t>& body)>
+      http;
+};
+
+// com.firemonkeys.cloudcellapi: HttpRequest to the bridge, GetInfo, the signed-out social workers
+void installCloudCell(Vm& vm, CloudCellServices services);
 
 // What the text classes reach outside the Java model.
 struct TextServices {

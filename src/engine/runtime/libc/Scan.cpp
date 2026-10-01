@@ -38,8 +38,12 @@ struct Set {
 }  // namespace
 
 // The number of conversions stored, or -1 when the text ended before the first one (EOF).
-std::int64_t scan(const char* text, const char* format, Arguments& arguments) {
+std::int64_t scan(const char* text, const char* format, Arguments& arguments, std::size_t* used) {
   const char* in = text;
+  auto done = [&in, text, used](std::int64_t n) {
+    if (used != nullptr) *used = static_cast<std::size_t>(in - text);
+    return n;
+  };
   std::int64_t stored = 0;
   bool converted = false;
   for (const char* f = format; *f != '\0'; ++f) {
@@ -71,7 +75,7 @@ std::int64_t scan(const char* text, const char* format, Arguments& arguments) {
       while (std::isspace(static_cast<unsigned char>(*in)) != 0) ++in;
     }
     if (*in == '\0') {
-      return converted ? stored : -1;
+      return done(converted ? stored : -1);
     }
     std::string field = width == 0 ? std::string(in) : std::string(in, strnlen(in, width));
     char* end = nullptr;
@@ -87,7 +91,7 @@ std::int64_t scan(const char* text, const char* format, Arguments& arguments) {
         auto value = type == 'd' || type == 'i'
                          ? static_cast<std::uint64_t>(std::strtoll(field.c_str(), &end, base))
                          : std::strtoull(field.c_str(), &end, base);
-        if (end == field.c_str()) return stored;
+        if (end == field.c_str()) return done(stored);
         in += end - field.c_str();
         if (!skip) {
           storeInteger(arguments.integer(), length, value);
@@ -102,7 +106,7 @@ std::int64_t scan(const char* text, const char* format, Arguments& arguments) {
       case 'G':
       case 'a': {
         double value = std::strtod(field.c_str(), &end);
-        if (end == field.c_str()) return stored;
+        if (end == field.c_str()) return done(stored);
         in += end - field.c_str();
         if (!skip) {
           auto address = arguments.integer();
@@ -128,7 +132,7 @@ std::int64_t scan(const char* text, const char* format, Arguments& arguments) {
       }
       case 'c': {
         std::size_t n = width == 0 ? 1 : width;
-        if (field.size() < n) return stored;
+        if (field.size() < n) return done(stored);
         if (!skip) {
           std::memcpy(reinterpret_cast<void*>(arguments.integer()), field.data(), n);  // NOLINT
           ++stored;
@@ -150,7 +154,7 @@ std::int64_t scan(const char* text, const char* format, Arguments& arguments) {
         while (*f != '\0' && *f != ']') set.characters.push_back(*f++);
         std::size_t n = 0;
         while (n < field.size() && set.has(field[n])) ++n;
-        if (n == 0) return stored;
+        if (n == 0) return done(stored);
         if (!skip) {
           auto address = arguments.integer();
           std::memcpy(reinterpret_cast<void*>(address), field.data(), n);  // NOLINT
@@ -161,11 +165,11 @@ std::int64_t scan(const char* text, const char* format, Arguments& arguments) {
         break;
       }
       default:
-        return stored;
+        return done(stored);
     }
     converted = true;
   }
-  return stored;
+  return done(stored);
 }
 
 void installScan(Runtime& r) {

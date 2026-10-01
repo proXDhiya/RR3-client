@@ -198,8 +198,21 @@ void Vm::post(std::function<void()> work) {
   queue_.push_back(std::move(work));
 }
 
+void Vm::postAfter(std::chrono::milliseconds delay, std::function<void()> work) {
+  std::lock_guard guard(queueLock_);
+  timed_.emplace(std::chrono::steady_clock::now() + delay, std::move(work));
+}
+
 std::size_t Vm::runQueue(std::chrono::microseconds budget) {
-  auto deadline = std::chrono::steady_clock::now() + budget;
+  auto now = std::chrono::steady_clock::now();
+  auto deadline = now + budget;
+  {
+    std::lock_guard guard(queueLock_);
+    while (!timed_.empty() && timed_.begin()->first <= now) {
+      queue_.push_back(std::move(timed_.begin()->second));
+      timed_.erase(timed_.begin());
+    }
+  }
   std::size_t ran = 0;
   for (;;) {
     std::function<void()> work;

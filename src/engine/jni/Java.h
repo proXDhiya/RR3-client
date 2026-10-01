@@ -107,6 +107,8 @@ class Vm {
   // Work Java does on the app's UI thread: queued from any thread, run by the frame loop between
   // frames for at most `budget`. Returns how many ran.
   void post(std::function<void()> work);
+  // work for the UI thread once the delay has passed
+  void postAfter(std::chrono::milliseconds delay, std::function<void()> work);
   std::size_t runQueue(std::chrono::microseconds budget);
   std::size_t queued() const;
 
@@ -137,6 +139,7 @@ class Vm {
   Ask ask_;
   mutable std::mutex queueLock_;
   std::deque<std::function<void()>> queue_;
+  std::multimap<std::chrono::steady_clock::time_point, std::function<void()>> timed_;
   std::pair<int, int> screen_{0, 0};
   Handle next_ = 0x10;  // handles step by 16: never 0, aligned like pointers
 };

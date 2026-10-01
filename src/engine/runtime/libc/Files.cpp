@@ -253,6 +253,35 @@ Descriptors& installFiles(Runtime& r, platform::Files& files, platform::Memory& 
   r.function("readlink", [](Call& c) { fail(c, -EINVAL); });
   r.function("link", [](Call& c) { fail(c, -EPERM); });
   r.function("symlink", [](Call& c) { fail(c, -EPERM); });
+  // statfs and statvfs: the profile's disk, as the reference tells it (ext4, 4 KiB blocks)
+  auto space = [&paths] {
+    std::error_code error;
+    auto info = std::filesystem::space(paths.folders().profile, error);
+    constexpr std::uint64_t kBlock = 4096;
+    constexpr std::uint64_t kFiles = 1U << 20U;
+    struct Numbers {
+      std::uint64_t block, blocks, free, available, files;
+    };
+    if (error) return Numbers{kBlock, 0, 0, 0, kFiles};
+    return Numbers{kBlock, info.capacity / kBlock, info.free / kBlock, info.available / kBlock, kFiles};
+  };
+  r.function("statfs", [space](Call& c) {
+    constexpr std::uint64_t kExt4 = 0xEF53;
+    constexpr std::uint64_t kNameLength = 255;
+    auto n = space();
+    std::array<std::uint64_t, 15> out{kExt4, n.block, n.blocks, n.free, n.available, n.files, n.files, 0,
+                                      kNameLength, n.block, 0, 0, 0, 0, 0};
+    std::memcpy(c.pointer<void>(1), out.data(), sizeof(out));
+    c.returns(std::uint64_t{0});
+  });
+  r.function("statvfs", [space](Call& c) {
+    constexpr std::uint64_t kNameLength = 255;
+    auto n = space();
+    std::array<std::uint64_t, 14> out{n.block, n.block, n.blocks, n.free, n.available, n.files, n.files, n.files,
+                                      0, 0, kNameLength, 0, 0, 0};
+    std::memcpy(c.pointer<void>(1), out.data(), sizeof(out));
+    c.returns(std::uint64_t{0});
+  });
   r.function("chdir", [](Call& c) { c.returns(std::uint64_t{0}); });
   r.function("getcwd", [](Call& c) {
     std::strncpy(c.pointer<char>(0), "/", c.u64(1));

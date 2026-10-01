@@ -148,6 +148,7 @@ add_library(rr3-engine STATIC
   src/engine/jni/classes/Glu.cpp
   src/engine/jni/classes/Nimble.cpp
   src/engine/jni/classes/Text.cpp
+  src/engine/jni/classes/CloudCell.cpp
   src/engine/application/LoadGame.cpp
   src/engine/application/StartGame.cpp
   src/engine/text/Font.cpp)

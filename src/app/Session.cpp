@@ -77,6 +77,8 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
                                  profile_ / "internal" / "shared_prefs", true};
   engine::jni::installGlu(*java_, services);
   engine::jni::installNimble(*java_, services);
+  // the server bridge comes with task 4: until then every request is unreachable, as offline
+  engine::jni::installCloudCell(*java_, {deviceId(profile_), {}});
   engine::jni::installText(
       *java_, {[this](const std::string& guest) { return paths_->host(guest, false); },
                [this](const std::string& name) { return procAddress_ ? procAddress_(name) : nullptr; }});

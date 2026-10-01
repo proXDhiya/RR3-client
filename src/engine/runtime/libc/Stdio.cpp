@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "engine/runtime/libc/Descriptors.h"
+#include "engine/runtime/libc/Format.h"
 #include "engine/runtime/libc/Families.h"
 #include "engine/runtime/libc/Format.h"
 
@@ -321,6 +322,36 @@ void installStdio(Runtime& r, Descriptors& d, platform::Memory& /*memory*/) {
     c.returns(at < 0 ? static_cast<std::uint64_t>(-1) : static_cast<std::uint64_t>(at - unread));
   };
   r.function("ftell", tell);
+  // fscanf: scan from the stream's position, then move it to just after what the scan consumed
+  r.function("fscanf", [&d](Call& c) {
+    constexpr std::size_t kLook = 65536;
+    std::lock_guard guard(state().lock);
+    auto* f = fileAt(c.u64(0));
+    if (f == nullptr) {
+      c.returns(static_cast<std::uint64_t>(-1));
+      return;
+    }
+    auto at = d.seek(f->descriptor, 0, 1);
+    auto unread =
+        static_cast<std::int64_t>(f->buffer.size() - f->used) + (f->pushedBack != kEnd ? 1 : 0);
+    auto start = at - unread;
+    dropReadAhead(d, *f);
+    d.seek(f->descriptor, start, 0);
+    std::string text(kLook, '\0');
+    auto got = d.read(f->descriptor, text.data(), kLook);
+    if (got <= 0) {
+      f->atEnd = true;
+      c.returns(static_cast<std::uint64_t>(-1));
+      return;
+    }
+    text.resize(static_cast<std::size_t>(got));
+    CallArguments args(c, 2);
+    std::size_t used = 0;
+    auto stored = scan(text.c_str(), c.text(1), args, &used);
+    d.seek(f->descriptor, start + static_cast<std::int64_t>(used), 0);
+    f->atEnd = false;
+    c.returns(static_cast<std::uint64_t>(stored));
+  });
   r.function("ftello", tell);
   r.function("rewind", [&d](Call& c) {
     std::lock_guard guard(state().lock);

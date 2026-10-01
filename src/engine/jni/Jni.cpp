@@ -134,6 +134,8 @@ std::string mangle(const std::string& text) {
       out += "_2";
     else if (c == '[')
       out += "_3";
+    else if (c == '$')
+      out += "_00024";  // a nested class, as Unicode _0xxxx
     else
       out.push_back(c);
   }

@@ -42,6 +42,11 @@ void installLanguage(Vm& vm) {
   vm.method("java/lang/String", "equals", "", [](Vm& v, Handle self, std::span<const Value> a) {
     return Value::of(v.text(self) == v.text(a[0].bits) ? 1 : 0);
   });
+  vm.method("java/lang/Enum", "ordinal", "", [](Vm& v, Handle self, std::span<const Value>) {
+    auto* o = v.object(self);
+    auto found = o == nullptr ? decltype(o->fields)::iterator{} : o->fields.find("ordinal");
+    return o != nullptr && found != o->fields.end() ? found->second : Value::of(0);
+  });
   vm.method("java/lang/Object", "toString", "", [](Vm& v, Handle self, std::span<const Value>) {
     auto text = v.text(self);
     return Value::handle(v.string(text ? *text : v.classOf(self)));

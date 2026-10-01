@@ -151,6 +151,11 @@ void installGame(Vm& vm, const Device& device) {
   vm.method(activity, "getClassLoader", "", [](Vm& vm, Handle, std::span<const Value>) {
     return Value::handle(vm.make({"java/lang/ClassLoader", {}, {}}));
   });
+  // Firebase remote config without a fetch: a FirebaseRemoteConfig's defaults (the server's values come
+  // with the bridge)
+  vm.method(platform, "GetStringValueFromRemoteConfig", "", text(""));
+  vm.method(platform, "GetFloatValueFromRemoteConfig", "", answer(Value::ofFloat(0.0F)));
+  vm.method(platform, "GetBooleanValueFromRemoteConfig", "", answer(Value::of(0)));
   // ARCore: UNSUPPORTED_DEVICE_NOT_CAPABLE, a final answer (the unknown ones make the game ask again)
   constexpr std::int64_t kArNotCapable = 100;
   vm.method("com/google/ar/core/ArCoreApkJniAdapter", "checkAvailability", "",
