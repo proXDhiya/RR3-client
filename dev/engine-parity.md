@@ -8,6 +8,12 @@ reference does, the client does, unless a row says why not.
 
 States: `done` (built, tested, seen working on screen), `partial`, `to do`.
 
+## Where the client is (2026-12-05, 09:20)
+
+`rr3-client play` reaches the game's loading screen (picture and text) at 60 FPS and stops at
+"Downloading... 99.2%": the game waits for `CC_Sync.php` and `/time`, which only the server bridge
+(task 4, RR3-server's sync with the account sign-in) answers. Next: the bridge.
+
 ## How every phase is checked
 
 1. Port the behaviour into the client's architecture (OS-facing code in `platform`).
@@ -26,7 +32,7 @@ States: `done` (built, tested, seen working on screen), `partial`, `to do`.
 | Base resources: res/xR.zip into `<external>/apk`, checksum `res/-v.md5` | done |
 | Asset cache repair: `asset_list_updates.txt` lines whose file has the listed MD5 set in `asset_list_base.txtCache.txt`, sorted, written through `.tmp`, never through a symlink | done |
 | Overlay tweaks: `GluCentralServicesConfigProd.json` copy with `csdk.gluCentralServices.consent.timeoutMS = 500`; the overlay serves a file only when it exists as a regular file there | done |
-| Missing-file repair for the 57 stand-ins (Tracks, vehicles, audio; same MD5 first, else best name match >= 0.6; plan cached in `.depot/.repairs.json`) | to do |
+| Missing-file repair for the 57 stand-ins (Tracks, vehicles, audio; same MD5 first, else best name match >= 0.6; plan cached in `.depot/.repairs.json`) | done (plan identical to the reference's on this game copy) |
 | Event copies of championships, events.dat, lud.dat, retired cars, LTS layouts, event pictures into the overlay (the server's schedule drives them) | to do |
 | Folders made under the Android file system: internal files, cache, shared_prefs; external files; obb; /system/fonts | to do |
 | Device id: 16 hex characters made once per career | done |
@@ -39,10 +45,10 @@ States: `done` (built, tested, seen working on screen), `partial`, `to do`.
 | Path aliases: `/sdcard`, `/storage/self/primary` = `/storage/emulated/0`; `/data/user/0` = `/data/data`; relative paths under the package folder | done |
 | Pass-through: `/dev/urandom`, `/dev/random`, `/dev/null`, `/proc/cpuinfo`, `/proc/meminfo` | done |
 | System properties: sdk 33, release 13, model "RR3 Desktop", device desktop, cpu abi arm64-v8a, unknown = "" | partial |
-| getauxval HWCAP 0xFF (no LSE), sysconf values (4 CPUs, 8 GiB), uid 10123 | partial |
+| getauxval HWCAP 0xFF (no LSE), sysconf values (4 CPUs, 8 GiB), uid 10123 | partial (HWCAP done) |
 | getenv sees only HOME, PATH, ANDROID_ROOT, ANDROID_DATA, EXTERNAL_STORAGE, TMPDIR of the app | to do |
-| statfs, readdir with the 296-byte block, realpath, getcwd in the package folder | partial |
-| Network: HTTP never opens a socket; `*-mp*.cloudcell.com` resolves to the multiplayer host; every other name fails; non-blocking socket emulation, select and poll | to do |
+| statfs, readdir with the 296-byte block, realpath, getcwd in the package folder | partial (statfs, statvfs done) |
+| Network: HTTP never opens a socket; `*-mp*.cloudcell.com` resolves to the multiplayer host; every other name fails; non-blocking socket emulation, select and poll | done (PC sockets, real threads block) |
 | Clocks: realtime and monotonic as the reference (no server offset in the device clock) | done |
 | Android log filters ("[expected offline]", "[not a problem]") | to do |
 | Crash report: thread, library+offset, fault kind, backtrace from x29 | to do |
@@ -52,12 +58,12 @@ States: `done` (built, tested, seen working on screen), `partial`, `to do`.
 | Area | State |
 |---|---|
 | Platform, MainActivity, Input, notifications, AudioStreamManager, dialogs | done |
-| Font and GlyphVector on FreeType: metrics, bitmaps, paragraphs with ellipsis modes, textures in the texture's own format | to do |
+| Font and GlyphVector on FreeType: metrics, bitmaps, paragraphs with ellipsis modes, textures in the texture's own format | done (same pixels as the reference, tested) |
 | loadTextureFromMemory (decode, flip, upload) | to do |
-| CloudCell GetInfo, CC_Component, HttpRequest (routes to the server bridge, unreachable after 1.5 s), GooglePlayWorker, FacebookWorker | to do |
+| CloudCell GetInfo, CC_Component, HttpRequest (routes to the server bridge, unreachable after 1.5 s), GooglePlayWorker, FacebookWorker | partial (all unreachable until the bridge, task 4) |
 | Nimble: component sequence on the UI queue, startup broadcasts, identity, MTX empty | done |
 | Glu: AndroidPlatform (consent answer with the birth date, timers, properties, HTTP), ads (rewarded videos per the server's setting), analytics and support off | done (consent answer still to check) |
-| UI queue run between frames (6 ms budget), Firebase callbacks after onCreate | partial (queue done) |
+| UI queue run between frames (6 ms budget), Firebase callbacks after onCreate | done |
 | java.lang and java.util collections, Date, Enum, Thread | done |
 | ControllerManager (keyboard and gamepads), text input fields, deep links | to do |
 
