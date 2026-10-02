@@ -11,6 +11,7 @@
 #include "engine/runtime/gles/Gles.h"
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/AssetCache.h"
+#include "gamefiles/infrastructure/StandInFiles.h"
 #include "gamefiles/infrastructure/Tweaks.h"
 #include "gamefiles/infrastructure/UnpackResources.h"
 #include "platform/Platform.h"
@@ -130,6 +131,12 @@ bool Session::start() {
   }
   if (!cache.error.empty()) {
     std::cout << "asset cache list: " << cache.error << "\n";
+  }
+  // stand-ins for the files this copy of the game lacks
+  auto standIns = gamefiles::writeStandIns(depot, overlayDepot);
+  if (standIns.written > 0 || !standIns.error.empty()) {
+    std::cout << "stand-ins: " << standIns.written << " written of " << standIns.planned << " "
+              << standIns.error << "\n";
   }
   // the app's own folders, as Android makes them at install
   std::error_code ignored;

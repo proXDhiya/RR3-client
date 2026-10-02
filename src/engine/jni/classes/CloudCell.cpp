@@ -112,6 +112,7 @@ void installHttp(Vm& vm, const std::shared_ptr<State>& s) {
         if (!r->closed) deliver(v, self, *r, *response);
       });
     } else {
+      v.log("HTTP " + r->method + " " + r->url + ": unreachable");
       v.postAfter(kUnreachable, [&v, self, r, http] {
         if (!r->closed) v.callNative(http, "errorCallback", self, {r->pointer, 0});
       });
