@@ -16,6 +16,7 @@
 #include "engine/runtime/AndroidPaths.h"
 #include "engine/runtime/Runtime.h"
 #include "gamefiles/infrastructure/FolderGame.h"
+#include "offline/OfflineServer.h"
 #include "platform/Files.h"
 #include "platform/Memory.h"
 
@@ -65,7 +66,8 @@ class Session {
   std::unique_ptr<engine::jni::Vm> java_;
   std::unique_ptr<engine::jni::Jni> jni_;
   std::unique_ptr<engine::StartGame> start_;
-  std::function<void*(const std::string&)> procAddress_;  // the window's GL, once it exists
+  std::function<void*(const std::string&)> procAddress_;
+  std::shared_ptr<offline::OfflineServer> offline_;  // the window's GL, once it exists
   static void report(const std::string& name, const std::string& stopped);
 
   engine::StartReport report_;

@@ -157,7 +157,7 @@ void installInfo(Vm& vm, const CloudCellServices& services) {
 
 void installWorkers(Vm& vm) {
   for (const char* name : {"AndroidAccountManager", "AppPromptManager", "UserInterfaceManager", "FacebookWorker",
-                           "GooglePlayWorker", "CC_Component", "Logging"}) {
+                           "GooglePlayWorker", "CC_Component", "Logging", "AndroidAssetManagerService"}) {
     vm.method(cls(name), "<init>", "", nothing());
   }
   vm.method(cls("Logging"), "enableLogging", "", nothing());

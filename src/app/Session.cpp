@@ -12,6 +12,7 @@
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/AssetCache.h"
 #include "gamefiles/infrastructure/StandInFiles.h"
+#include "offline/OfflineServer.h"
 #include "gamefiles/infrastructure/Tweaks.h"
 #include "gamefiles/infrastructure/UnpackResources.h"
 #include "platform/Platform.h"
@@ -78,8 +79,21 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
                                  profile_ / "internal" / "shared_prefs", true};
   engine::jni::installGlu(*java_, services);
   engine::jni::installNimble(*java_, services);
-  // the server bridge comes with task 4: until then every request is unreachable, as offline
-  engine::jni::installCloudCell(*java_, {deviceId(profile_), {}});
+  // offline play: the game's online services answered on this PC (the server bridge, task 4, puts a
+  // chosen RR3-server in front of it)
+  offline_ = std::make_shared<offline::OfflineServer>(
+      profile_ / "achievements.json", [] {
+        return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+      });
+  engine::jni::installCloudCell(
+      *java_, {deviceId(profile_),
+               [server = offline_](const std::string& method, const std::string& url,
+                                   const std::vector<std::pair<std::string, std::string>>&,
+                                   const std::vector<std::uint8_t>& body) -> std::optional<engine::jni::HttpResponse> {
+                 auto r = server->handle(method, url, body);
+                 if (!r) return std::nullopt;
+                 return engine::jni::HttpResponse{r->status, std::move(r->headers), std::move(r->body)};
+               }});
   engine::jni::installText(
       *java_, {[this](const std::string& guest) { return paths_->host(guest, false); },
                [this](const std::string& name) { return procAddress_ ? procAddress_(name) : nullptr; }});

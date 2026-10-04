@@ -158,9 +158,15 @@ target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-engine PUBLIC src)
 target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic nlohmann_json::nlohmann_json rr3-harfbuzz freetype)
 
+# offline: the game's online services answered on the player's PC (play with no server)
+add_library(rr3-offline STATIC src/offline/Envelope.cpp src/offline/OfflineServer.cpp)
+target_compile_options(rr3-offline PRIVATE ${RR3_WARNINGS})
+target_include_directories(rr3-offline PUBLIC src)
+target_link_libraries(rr3-offline PUBLIC ZLIB::ZLIB PRIVATE nlohmann_json::nlohmann_json)
+
 add_executable(rr3-client src/app/main.cpp src/app/Session.cpp)
 target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
-target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform)
+target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform rr3-offline)
 
 enable_testing()
 add_executable(rr3-client-tests
@@ -178,11 +184,12 @@ add_executable(rr3-client-tests
   tests/gamefiles/StandInsTest.cpp
   tests/engine/JavaClassesTest.cpp
   tests/engine/TextTest.cpp
-  tests/engine/NetworkTest.cpp)
+  tests/engine/NetworkTest.cpp
+  tests/offline/OfflineServerTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE
-  rr3-gamefiles rr3-engine rr3-platform ZLIB::ZLIB GTest::gtest_main nlohmann_json::nlohmann_json)
+  rr3-gamefiles rr3-engine rr3-platform rr3-offline ZLIB::ZLIB GTest::gtest_main nlohmann_json::nlohmann_json)
 
 # a tiny ARM64 library the engine's tests load and run, built by clang for ARM64
 find_program(RR3_ARM64_CC NAMES clang clang-18 REQUIRED)
