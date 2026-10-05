@@ -185,6 +185,7 @@ add_executable(rr3-client-tests
   tests/engine/JavaClassesTest.cpp
   tests/engine/TextTest.cpp
   tests/engine/NetworkTest.cpp
+  tests/engine/ScanTest.cpp
   tests/offline/OfflineServerTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)

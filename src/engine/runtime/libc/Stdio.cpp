@@ -349,7 +349,9 @@ void installStdio(Runtime& r, Descriptors& d, platform::Memory& /*memory*/) {
     std::size_t used = 0;
     auto stored = scan(text.c_str(), c.text(1), args, &used);
     d.seek(f->descriptor, start + static_cast<std::int64_t>(used), 0);
-    f->atEnd = false;
+    // as bionic: a scan that reached the end of the file (a trailing white space directive skipping
+    // to it) sets the stream's end flag, so a feof() loop stops after the last line
+    f->atEnd = used >= text.size() && text.size() < kLook;
     c.returns(static_cast<std::uint64_t>(stored));
   });
   r.function("ftello", tell);

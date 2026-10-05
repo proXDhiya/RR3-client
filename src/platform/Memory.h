@@ -26,4 +26,9 @@ class Memory {
 // The memory of the system the client was built for.
 std::unique_ptr<Memory> memory();
 
+// The heap keeps freed memory mapped, as Android's allocator does: the game reads some memory just
+// after freeing it, harmless on Android, a crash where freed pages go back to the system. Called
+// once, before the game runs.
+void keepFreedMemoryMapped();
+
 }  // namespace rr3::platform

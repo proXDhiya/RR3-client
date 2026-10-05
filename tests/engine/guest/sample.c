@@ -13,3 +13,8 @@ long next_count(void) { return ++counter; }
 const char *hello(void) { return greeting; }
 
 long read_null(void) { return *(volatile long *)0; }
+
+/* ten arguments: the last two come on the stack */
+long weigh(long a, long b, long c, long d, long e, long f, long g, long h, long i, long j) {
+  return a + 2 * b + 3 * c + 4 * d + 5 * e + 6 * f + 7 * g + 8 * h + 9 * i + 10 * j;
+}

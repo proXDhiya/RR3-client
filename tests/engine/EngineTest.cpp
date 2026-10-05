@@ -85,6 +85,8 @@ TEST_F(Engine, RunsGuestCode) {
   auto cpu = dynarmicCpu(host, *memory);
 
   EXPECT_EQ(call(*cpu, library, "add", {2, 40}), 42U);
+  // past the eighth argument, on the stack: 1*1 + 2*2 + ... + 10*10
+  EXPECT_EQ(call(*cpu, library, "weigh", {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}), 385U);
   EXPECT_EQ(call(*cpu, library, "next_count"), 42U);
   EXPECT_EQ(call(*cpu, library, "next_count"), 43U);
   auto text = call(*cpu, library, "hello");

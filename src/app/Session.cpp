@@ -51,6 +51,7 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   if (check.complete() && check.version.has_value()) {
     version_ = check.version->text();
   }
+  platform::keepFreedMemoryMapped();
   memory_ = platform::memory();
   files_ = platform::files();
   // a test profile: the player's profiles come with task 5
@@ -162,6 +163,12 @@ bool Session::start() {
             << "\n";
   for (const auto& name : report_.javaLoaded) {
     std::cout << "JNI_OnLoad of " << name << " ran\n";
+  }
+  // where each library sits: a stop's pc reads as library + offset from these
+  for (const auto& name : report_.game.order) {
+    const auto& library = report_.game.libraries.at(name);
+    std::cout << "library " << name << " at 0x" << std::hex << library.base << std::dec << ", "
+              << library.size << " bytes\n";
   }
   if (!report_.stoppedIn.empty()) {
     std::cout << "stopped in " << report_.stoppedIn << ": " << report_.reason << "\n";

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <dynarmic/interface/A64/a64.h>
 #include <dynarmic/interface/A64/config.h>
 #include <dynarmic/interface/exclusive_monitor.h>
@@ -89,16 +90,20 @@ class DynarmicCpu final : public Cpu, private Dynarmic::A64::UserCallbacks, priv
     for (std::size_t i = 0; i < vectors.size(); ++i) {
       jit_->SetVector(i, {vectors[i], 0});
     }
-    if (arguments.size() > kMaxArguments) {
-      error_ = "more than 8 arguments";
-      return std::nullopt;
-    }
     error_.clear();
-    for (std::size_t i = 0; i < arguments.size(); ++i) {
+    auto inRegisters = std::min<std::size_t>(arguments.size(), kMaxArguments);
+    for (std::size_t i = 0; i < inRegisters; ++i) {
       jit_->SetRegister(i, arguments[i]);
     }
+    // the arguments after the eighth go on the stack, one 8-byte slot each (AAPCS64)
+    auto onStack = arguments.size() - inRegisters;
+    auto sp = (stackTop - onStack * sizeof(std::uint64_t)) & ~std::uintptr_t{15};
+    for (std::size_t i = 0; i < onStack; ++i) {
+      std::memcpy(reinterpret_cast<void*>(sp + i * sizeof(std::uint64_t)),  // NOLINT(performance-no-int-to-ptr)
+                  &arguments[inRegisters + i], sizeof(std::uint64_t));
+    }
     jit_->SetRegister(kLinkRegister, trampoline_);
-    jit_->SetSP(stackTop & ~std::uintptr_t{15});
+    jit_->SetSP(sp);
     jit_->SetPC(function);
     returned_ = false;
     while (!returned_ && error_.empty()) {

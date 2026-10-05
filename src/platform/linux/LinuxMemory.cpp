@@ -1,3 +1,4 @@
+#include <malloc.h>
 // Linux memory: anonymous private mappings.
 #include <sys/mman.h>
 #include <unistd.h>
@@ -78,5 +79,11 @@ class LinuxMemory final : public Memory {
 }  // namespace
 
 std::unique_ptr<Memory> memory() { return std::make_unique<LinuxMemory>(); }
+
+void keepFreedMemoryMapped() {
+  // no heap trimming, and no block of its own mapping (those are unmapped at free)
+  mallopt(M_TRIM_THRESHOLD, -1);
+  mallopt(M_MMAP_MAX, 0);
+}
 
 }  // namespace rr3::platform
