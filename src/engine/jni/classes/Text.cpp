@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -12,6 +13,12 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
+#define STBI_NO_STDIO
+#include <stb_image.h>
 
 #include "engine/jni/classes/Classes.h"
 #include "engine/text/Font.h"
@@ -47,6 +54,8 @@ using PixelStorei = void (*)(int, int);
 using TexImage2D = void (*)(int, int, int, int, int, int, int, int, const void*);
 using TexSubImage2D = void (*)(int, int, int, int, int, int, int, int, const void*);
 using GetTexLevelParameteriv = void (*)(int, int, int, int*);
+using GetIntegerv = void (*)(int, int*);
+constexpr int kTextureBinding2d = 0x8069;
 
 using text::Box;
 using text::Gray;
@@ -506,6 +515,59 @@ void installGlyphs(Vm& vm, const std::shared_ptr<State>& s) {
   });
 }
 
+// Platform.loadTextureFromMemory(byte[], size): a PNG or JPEG (avatars, downloaded pictures) decoded
+// and uploaded as a texture, as GLUtils.texImage2D does; rows bottom first, as the game draws them
+void installPictures(Vm& vm, const std::shared_ptr<State>& s) {
+  vm.method("com/firemint/realracing/Platform", "loadTextureFromMemory", "",
+            [s](Vm& v, Handle, std::span<const Value> a) {
+    auto* o = v.object(a[0].bits);
+    auto* bytes = o == nullptr ? nullptr : std::get_if<PrimitiveArray>(&o->data);
+    if (bytes == nullptr) return Value::handle(0);
+    auto size = std::min<std::size_t>(bytes->bytes.size(), static_cast<std::size_t>(std::max(a[1].asInt(), 0)));
+    int w = 0;
+    int h = 0;
+    int channels = 0;
+    std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
+        stbi_load_from_memory(bytes->bytes.data(), static_cast<int>(size), &w, &h, &channels, 4), &stbi_image_free);
+    if (!pixels) {
+      v.log("loadTextureFromMemory: could not decode " + std::to_string(size) + " bytes");
+      return Value::handle(0);
+    }
+    auto row = static_cast<std::size_t>(w) * 4;
+    std::vector<std::uint8_t> flipped(row * static_cast<std::size_t>(h));
+    for (int y = 0; y < h; ++y) {
+      std::memcpy(&flipped[static_cast<std::size_t>(y) * row], pixels.get() + static_cast<std::size_t>(h - 1 - y) * row, row);
+    }
+    std::lock_guard guard(s->lock);
+    auto gen = s->gl<GenTextures>("glGenTextures");
+    auto bind = s->gl<BindTexture>("glBindTexture");
+    auto param = s->gl<TexParameteri>("glTexParameteri");
+    auto store = s->gl<PixelStorei>("glPixelStorei");
+    auto image = s->gl<TexImage2D>("glTexImage2D");
+    auto get = s->gl<GetIntegerv>("glGetIntegerv");
+    if (!gen || !bind || !param || !store || !image || !get) return Value::handle(0);
+    int previous = 0;
+    get(kTextureBinding2d, &previous);
+    unsigned texture = 0;
+    gen(1, &texture);
+    bind(kTexture2d, texture);
+    for (auto [name, value] : {std::pair{kMinFilter, kLinear}, {kMagFilter, kLinear}, {kWrapS, kClampToEdge},
+                               {kWrapT, kClampToEdge}}) {
+      param(kTexture2d, name, value);
+    }
+    store(kUnpackAlignment, 1);
+    image(kTexture2d, 0, kRgba, w, h, 0, kRgba, kUnsignedByte, flipped.data());
+    bind(kTexture2d, static_cast<unsigned>(previous));
+    Object info{"com/firemint/realracing/TextureInfo", {}, {}};
+    setInt(info, "texId", texture);
+    setInt(info, "texWidth", w);
+    setInt(info, "texHeight", h);
+    setInt(info, "width", w);
+    setInt(info, "height", h);
+    return Value::handle(v.make(std::move(info)));
+  });
+}
+
 }  // namespace
 
 void installText(Vm& vm, TextServices services) {
@@ -513,6 +575,7 @@ void installText(Vm& vm, TextServices services) {
   state->services = std::move(services);
   installFont(vm, state);
   installGlyphs(vm, state);
+  installPictures(vm, state);
 }
 
 }  // namespace rr3::engine::jni

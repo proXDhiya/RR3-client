@@ -5,6 +5,9 @@
 //   rr3-client start-game [--trace] [folder] loads and starts the game without a window
 //   rr3-client play [--trace] [folder]       plays the game in a window
 // Exit code 0: done. 1: the game data is incomplete or the game stopped. 2: wrong use.
+#include <cstdio>
+#include <optional>
+#include <tuple>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -151,6 +154,56 @@ class FrameRate {
   int frames_ = 0;
 };
 
+// Test aid: with RR3_TAPS="seconds:x,y;..." a tap (press, held 0.6 s as the reference does) at window
+// coordinates once that many seconds have passed since the first frame
+class Taps {
+ public:
+  Taps() {
+    std::string spec = rr3::platform::current()->aid("RR3_TAPS");
+    std::size_t at = 0;
+    while (at < spec.size()) {
+      auto end = spec.find(';', at);
+      auto item = spec.substr(at, end == std::string::npos ? std::string::npos : end - at);
+      double seconds = 0;
+      float x = 0;
+      float y = 0;
+      if (std::sscanf(item.c_str(), "%lf:%f,%f", &seconds, &x, &y) == 3) taps_.push_back({seconds, x, y});  // NOLINT
+      if (end == std::string::npos) break;
+      at = end + 1;
+    }
+  }
+  // the touches due now: (phase, x, y) with phase 0 press, 1 release
+  std::vector<std::tuple<int, float, float>> due() {
+    std::vector<std::tuple<int, float, float>> out;
+    auto seconds = std::chrono::duration<double>(Clock::now() - start_).count();
+    if (pressed_ && seconds >= releaseAt_) {
+      out.emplace_back(1, pressed_->x, pressed_->y);
+      pressed_.reset();
+    }
+    if (!pressed_ && next_ < taps_.size() && taps_[next_].seconds <= seconds) {
+      pressed_ = taps_[next_++];
+      releaseAt_ = seconds + kHold;
+      out.emplace_back(0, pressed_->x, pressed_->y);
+      std::cout << "tap " << pressed_->x << "," << pressed_->y << "\n";
+    }
+    return out;
+  }
+
+ private:
+  using Clock = std::chrono::steady_clock;
+  struct Tap {
+    double seconds;
+    float x;
+    float y;
+  };
+  std::vector<Tap> taps_;
+  std::size_t next_ = 0;
+  std::optional<Tap> pressed_;
+  double releaseAt_ = 0;
+  static constexpr double kHold = 0.6;
+  Clock::time_point start_ = Clock::now();
+};
+
 void play(const std::filesystem::path& folder, bool trace) {
   rr3::app::Session session(folder, trace);
   std::string why;
@@ -187,6 +240,7 @@ void play(const std::filesystem::path& folder, bool trace) {
   std::cout << "playing\n";
   Shots shots(*window);
   FrameRate rate;
+  Taps taps;
   for (;;) {
     for (const auto& event : window->events()) {
       using Kind = rr3::platform::WindowEvent::Kind;
@@ -211,6 +265,13 @@ void play(const std::filesystem::path& folder, bool trace) {
           break;
         case Kind::Key:
           break;
+      }
+    }
+    for (auto [phase, x, y] : taps.due()) {
+      if (phase == 0) {
+        step("onTouchBeginJNI", {0}, {x, y});
+      } else {
+        step("onTouchEndJNI", {0, 1}, {x, y});
       }
     }
     session.frameQueue();

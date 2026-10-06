@@ -55,12 +55,23 @@ FetchContent_Declare(freetype
   GIT_REPOSITORY https://github.com/freetype/freetype.git
   GIT_TAG 0a0221a1347e2f1e07c395263540026e9a0aa7c7 # VER-2-14-3
   SYSTEM)
+# stb_image: the pictures the game hands over to decode (avatars, downloaded images), pinned
+FetchContent_Declare(stb
+  GIT_REPOSITORY https://github.com/nothings/stb.git
+  GIT_TAG 6b5799bae8a1fe3792691ef4b72ae26434c3e799
+  SYSTEM)
 FetchContent_Declare(harfbuzz
   GIT_REPOSITORY https://github.com/harfbuzz/harfbuzz.git
   GIT_TAG 56feae4035bdd48f62ba2b8d8c16232d4d89b3a4 # 14.2.1
   SYSTEM)
 
 FetchContent_MakeAvailable(dynarmic googletest json freetype)
+FetchContent_GetProperties(stb)
+if(NOT stb_POPULATED)
+  FetchContent_Populate(stb)
+endif()
+add_library(rr3-stb INTERFACE)
+target_include_directories(rr3-stb SYSTEM INTERFACE ${stb_SOURCE_DIR})
 FetchContent_GetProperties(harfbuzz)
 if(NOT harfbuzz_POPULATED)
   FetchContent_Populate(harfbuzz)
@@ -156,7 +167,7 @@ add_library(rr3-engine STATIC
   src/engine/text/Font.cpp)
 target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-engine PUBLIC src)
-target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic nlohmann_json::nlohmann_json rr3-harfbuzz freetype)
+target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic nlohmann_json::nlohmann_json rr3-harfbuzz freetype rr3-stb)
 
 # offline: the game's online services answered on the player's PC (play with no server)
 add_library(rr3-offline STATIC src/offline/Envelope.cpp src/offline/OfflineServer.cpp)

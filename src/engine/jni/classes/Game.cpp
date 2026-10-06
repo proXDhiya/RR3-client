@@ -161,6 +161,14 @@ void installGame(Vm& vm, const Device& device) {
   vm.method(platform, "GetStringValueFromRemoteConfig", "", text(""));
   vm.method(platform, "GetFloatValueFromRemoteConfig", "", answer(Value::ofFloat(0.0F)));
   vm.method(platform, "GetBooleanValueFromRemoteConfig", "", answer(Value::of(0)));
+  // notifications are allowed: a PC has nothing to ask (the game asked at every start otherwise)
+  vm.method(platform, "isNotificationPermissionGranted", "", answer(Value::of(1)));
+  // Google's native ads: none
+  for (const char* name : {"<init>", "Initialise", "loadAd", "SetAdLanguageId"}) {
+    vm.method("com/firemint/realracing/GoogleNativeAdManager", name, "", nothing());
+  }
+  // "Update" buttons: there is no store
+  vm.method(platform, "RedirectToPlayStore", "", nothing());
   // ARCore: UNSUPPORTED_DEVICE_NOT_CAPABLE, a final answer (the unknown ones make the game ask again)
   constexpr std::int64_t kArNotCapable = 100;
   vm.method("com/google/ar/core/ArCoreApkJniAdapter", "checkAvailability", "",
