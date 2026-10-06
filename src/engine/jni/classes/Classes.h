@@ -36,6 +36,9 @@ struct Services {
   std::string appVersion;
   std::filesystem::path sharedPreferences;  // host folder of the app's shared preferences
   bool rewardedVideos = false;              // the server's setting: videos granted at once
+  // a file of the APK's assets folder, as text; none when the APK has no such file
+  std::function<std::optional<std::string>(const std::string& name)> apkAsset;
+  std::string birthMonth = "1990-01";  // the age gate's answer (YYYY-MM): an adult
 };
 
 // Glu: central services platform, ads, analytics and customer support switched off

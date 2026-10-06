@@ -151,7 +151,18 @@ std::int64_t scan(const char* text, const char* format, Arguments& arguments, st
           set.characters.push_back(']');
           ++f;
         }
-        while (*f != '\0' && *f != ']') set.characters.push_back(*f++);
+        // a-z is a range, as bionic reads it; a '-' first or last is itself
+        while (*f != '\0' && *f != ']') {
+          if (f[1] == '-' && f[2] != '\0' && f[2] != ']' &&
+              static_cast<unsigned char>(f[2]) >= static_cast<unsigned char>(*f)) {
+            for (int ch = static_cast<unsigned char>(*f); ch <= static_cast<unsigned char>(f[2]); ++ch) {
+              set.characters.push_back(static_cast<char>(ch));
+            }
+            f += 3;
+          } else {
+            set.characters.push_back(*f++);
+          }
+        }
         std::size_t n = 0;
         while (n < field.size() && set.has(field[n])) ++n;
         if (n == 0) return done(stored);

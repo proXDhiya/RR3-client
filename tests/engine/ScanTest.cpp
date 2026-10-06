@@ -48,4 +48,23 @@ TEST(Scan, AssetListLineAsTheCLibrary) {
   same("/only-path\n");
 }
 
+TEST(Scan, DataOffsetsWithCrLfAsTheCLibrary) {
+  int a1 = -7, n1 = -7, a2 = -7, n2 = -7;
+  const char* text = "#SEC:MAX_IMAGES:24\r\n#SEC:bin:39\r\n";
+  int host = std::sscanf(text, "#SEC:MAX_IMAGES:%d\n%n", &a1, &n1);  // NOLINT
+  Pointers args({&a2, &n2});
+  EXPECT_EQ(rr3::engine::libc::scan(text, "#SEC:MAX_IMAGES:%d\n%n", args), host);
+  EXPECT_EQ(a2, a1);
+  EXPECT_EQ(n2, n1);
+  char s1[64] = "x", s2[64] = "x";
+  int v1 = -7, m1 = -7, v2 = -7, m2 = -7;
+  const char* line = "FFT_FONT_BIGNUMBERS,195\r\nFFT_X,1\r\n";
+  host = std::sscanf(line, "%[A-Z0-9_],%d\n%n", s1, &v1, &m1);  // NOLINT
+  Pointers more({s2, &v2, &m2});
+  EXPECT_EQ(rr3::engine::libc::scan(line, "%[A-Z0-9_],%d\n%n", more), host);
+  EXPECT_STREQ(s2, s1);
+  EXPECT_EQ(v2, v1);
+  EXPECT_EQ(m2, m1);
+}
+
 }  // namespace

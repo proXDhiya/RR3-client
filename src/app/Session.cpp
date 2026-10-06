@@ -77,7 +77,12 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   engine::jni::installCollections(*java_);
   // rewarded videos are on, the reference's default, until the server bridge brings the setting
   engine::jni::Services services{deviceId(profile_), version_.value_or(""),
-                                 profile_ / "internal" / "shared_prefs", true};
+                                 profile_ / "internal" / "shared_prefs", true,
+                                 [this](const std::string& name) -> std::optional<std::string> {
+                                   auto bytes = game_.apkEntry("assets/" + name);
+                                   if (!bytes) return std::nullopt;
+                                   return std::string(bytes->begin(), bytes->end());
+                                 }};
   engine::jni::installGlu(*java_, services);
   engine::jni::installNimble(*java_, services);
   // offline play: the game's online services answered on this PC (the server bridge, task 4, puts a

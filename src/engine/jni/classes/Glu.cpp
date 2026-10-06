@@ -3,6 +3,8 @@
 // instant (loadFinished, showStarted, the reward, showFinished, the order a finished video gives);
 // off, no video is ever available. Analytics and customer support are not created, as on a phone
 // where they are switched off: the game checks for null.
+#include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -91,9 +93,86 @@ void installPlatform(Vm& vm, const Services& services) {
   });
   vm.method(kPlatform, "privateFilePath", "", text("/data/data/com.ea.games.r3_row/files"));
   vm.method(kPlatform, "checkPrivateDirectoryExists", "", answer(Value::of(1)));
-  for (const char* name : {"registerApplicationEvent", "scheduleEvent", "destroy"}) {
+  for (const char* name : {"registerApplicationEvent", "destroy"}) {
     vm.method(kPlatform, name, "", answer({}));
   }
+  // timers (the consent timeout among them): onTimerEvent(pointer) once the delay has passed
+  vm.method(kPlatform, "scheduleEvent", "", [](Vm& vm, Handle self, std::span<const Value> a) {
+    auto delay = std::chrono::milliseconds(std::max<std::int64_t>(a[0].asLong(), 0));
+    auto pointer = a[1].bits;
+    vm.postAfter(delay, [&vm, self, pointer] { vm.callNative(kPlatform, "onTimerEvent", self, {pointer}); });
+    return Value{};
+  });
+  vm.method(kPlatform, "readAssetAsString", "", [services](Vm& vm, Handle, std::span<const Value> a) {
+    auto name = vm.text(a[0].bits);
+    auto content = name && services.apkAsset ? services.apkAsset(*name) : std::nullopt;
+    return Value::handle(content ? vm.string(*content) : 0);
+  });
+  // the consent form (a WebView on a phone) answered as a player who gave the birth month and accepted
+  // the terms: non personalised ads, no tracking; without an answer the game takes the player for a
+  // child, which hides online multiplayer
+  vm.method(kPlatform, "showConsent", "", [services](Vm& vm, Handle self, std::span<const Value> a) {
+    auto pointer = a[0].bits;
+    auto events = a[1].bits;
+    auto conf = nlohmann::json::parse(vm.text(a[3].bits).value_or("{}"), nullptr, false);
+    if (!conf.is_object()) conf = nlohmann::json::object();
+    nlohmann::json result = {{"terms", "yes"}, {"privacy", "showATT"}};
+    std::vector<std::string> said;
+    if (conf.value("show_age_gate", true)) {
+      result["date_of_birth"] = services.birthMonth;
+      said = {"AGE_GATE_SHOWN", "NOTICE_ACCEPTED"};
+    } else if (conf.value("show_terms_update", false)) {
+      said = {"NOTICE_SHOWN", "NOTICE_ACCEPTED"};
+    }
+    if (conf.value("show_ads_consent", false)) {
+      result["ads"] = "non_personalized";
+      said.insert(said.end(), {"ADS_CONSENT_SHOWN", "ADS_CONSENT_DECLINED"});
+    }
+    if (conf.value("show_ea_targeted_marketing", false)) result["marketing"] = "no";
+    vm.postAfter(std::chrono::milliseconds(50), [&vm, self, pointer, events, said, text = result.dump()] {
+      for (const auto& event : said) vm.callNative(kPlatform, "onConsentEvent", self, {events, vm.string(event)});
+      vm.callNative(kPlatform, "onShowConsentComplete", self, {pointer, vm.string(text)});
+      vm.callNative(kPlatform, "deleteConsentCallbacks", self, {pointer, events});
+    });
+    return Value{};
+  });
+  vm.method(kPlatform, "showWebView", "", [](Vm& vm, Handle self, std::span<const Value> a) {
+    auto pointer = a[0].bits;
+    vm.postAfter(std::chrono::milliseconds(50), [&vm, self, pointer] {
+      vm.callNative(kPlatform, "onShowWebViewComplete", self, {pointer, 0, vm.string("WebView unavailable")});
+    });
+    return Value{};
+  });
+  // Google's consent (UMP): no form needed here
+  vm.method(kPlatform, "requestCMPConsentInfo", "", [](Vm& vm, Handle self, std::span<const Value> a) {
+    auto pointer = a[0].bits;
+    vm.postAfter(std::chrono::milliseconds(50), [&vm, self, pointer] {
+      vm.callNative(kPlatform, "onRequestCMPConsentInfoComplete", self, {pointer, 0});
+    });
+    return Value{};
+  });
+  vm.method(kPlatform, "showCMPConsentForm", "", [](Vm& vm, Handle self, std::span<const Value> a) {
+    auto pointer = a[0].bits;
+    vm.postAfter(std::chrono::milliseconds(50), [&vm, self, pointer] {
+      auto empty = [&vm] { return vm.string(""); };
+      vm.callNative(kPlatform, "onShowCMPConsentFormComplete", self, {pointer, 0, empty(), empty(), empty(), empty(), 0});
+    });
+    return Value{};
+  });
+  // HTTP of the Glu services: no server answers them, offline (code 0, nothing)
+  vm.method(kPlatform, "sendHTTPRequest", "", [](Vm& vm, Handle self, std::span<const Value> a) {
+    auto pointer = a[5].bits;
+    vm.post([&vm, self, pointer] {
+      auto none = vm.make({"[B", PrimitiveArray{'B', {}}, {}});
+      vm.callNative(kPlatform, "onHTTPResponse", self, {pointer, 0, none, makeMap(vm, {})});
+    });
+    return Value{};
+  });
+  vm.method(kPlatform, "downloadFile", "", [](Vm& vm, Handle self, std::span<const Value> a) {
+    auto pointer = a[3].bits;
+    vm.post([&vm, self, pointer] { vm.callNative(kPlatform, "onDownloadResponse", self, {pointer, 0, vm.string("")}); });
+    return Value{};
+  });
   vm.method(kPlatform, "readSharedProperty", "", answer({}));
   vm.method(kPlatform, "getFromStringStore", "", [store](Vm& vm, Handle, std::span<const Value> a) {
     std::lock_guard guard(store->first);
