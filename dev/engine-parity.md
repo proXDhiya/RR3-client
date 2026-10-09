@@ -8,11 +8,11 @@ reference does, the client does, unless a row says why not.
 
 States: `done` (built, tested, seen working on screen), `partial`, `to do`.
 
-## Where the client is (2026-12-05, 09:20)
+## Where the client is (2026-12-05)
 
-`rr3-client play` reaches the game's loading screen (picture and text) at 60 FPS and stops at
-"Downloading... 99.2%": the game waits for `CC_Sync.php` and `/time`, which only the server bridge
-(task 4, RR3-server's sync with the account sign-in) answers. Next: the bridge.
+`rr3-client play` runs offline, with no server: start, asset lists all up to date, consent answered,
+Daily Rewards, the home screen and the Round Hub, driven by taps. Menus run at 20 FPS (reference: 60):
+the frame rate is the next work, then a race, sound and the server bridge.
 
 ## How every phase is checked
 
@@ -59,10 +59,11 @@ States: `done` (built, tested, seen working on screen), `partial`, `to do`.
 |---|---|
 | Platform, MainActivity, Input, notifications, AudioStreamManager, dialogs | done |
 | Font and GlyphVector on FreeType: metrics, bitmaps, paragraphs with ellipsis modes, textures in the texture's own format | done (same pixels as the reference, tested) |
-| loadTextureFromMemory (decode, flip, upload) | to do |
+| Offline services on the PC: /time, CC_Sync.php with the login block and every sub-sync, achievements kept | done |
+| loadTextureFromMemory (decode, flip, upload) | done |
 | CloudCell GetInfo, CC_Component, HttpRequest (routes to the server bridge, unreachable after 1.5 s), GooglePlayWorker, FacebookWorker | partial (all unreachable until the bridge, task 4) |
 | Nimble: component sequence on the UI queue, startup broadcasts, identity, MTX empty | done |
-| Glu: AndroidPlatform (consent answer with the birth date, timers, properties, HTTP), ads (rewarded videos per the server's setting), analytics and support off | done (consent answer still to check) |
+| Glu: AndroidPlatform (consent answer with the birth date, timers, properties, HTTP), ads (rewarded videos per the server's setting), analytics and support off | done |
 | UI queue run between frames (6 ms budget), Firebase callbacks after onCreate | done |
 | java.lang and java.util collections, Date, Enum, Thread | done |
 | ControllerManager (keyboard and gamepads), text input fields, deep links | to do |
@@ -89,7 +90,7 @@ States: `done` (built, tested, seen working on screen), `partial`, `to do`.
 
 | Behaviour | State |
 |---|---|
-| Touch from the left mouse button, scaled to the game size | partial |
+| Touch from the left mouse button, scaled to the game size | done (taps test aid drives the menus) |
 | Escape is Android back; keyboard and gamepad map of ControllerManager | to do |
 | Frame pacing: cap 30/60/120/144/unlimited, fixed cadence, sleep then spin | to do |
 | Performance memo hooks (quest rewards, text measure) with their byte checks | to do |
