@@ -133,6 +133,7 @@ add_library(rr3-engine STATIC
   src/engine/runtime/Runtime.cpp
   src/engine/runtime/Android.cpp
   src/engine/runtime/AndroidPaths.cpp
+  src/engine/runtime/Memo.cpp
   src/engine/runtime/gles/Gles.cpp
   src/engine/runtime/libc/Files.cpp
   src/engine/runtime/libc/Descriptors.cpp

@@ -4,6 +4,9 @@
 #pragma once
 
 #include <cstdint>
+#include <array>
+#include <atomic>
+#include <memory>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -97,6 +100,9 @@ class Runtime final : public SvcHandler {
   std::map<std::string, std::uint32_t> thunkByName_;
   std::vector<std::string> names_;             // by thunk number
   std::vector<const HostFunction*> handlers_;  // by thunk number, null when missing
+  // the same, read without the lock on every call (the hot path: thousands of calls a frame)
+  std::unique_ptr<std::array<std::atomic<const HostFunction*>, kMaxThunks>> fast_ =
+      std::make_unique<std::array<std::atomic<const HostFunction*>, kMaxThunks>>();
   std::vector<std::string> missing_;
   std::set<std::string> missingSeen_;
   std::function<void(const std::string&)> trace_;

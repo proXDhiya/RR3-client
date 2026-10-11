@@ -12,6 +12,7 @@
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/AssetCache.h"
 #include "gamefiles/infrastructure/StandInFiles.h"
+#include "engine/runtime/Memo.h"
 #include "offline/OfflineServer.h"
 #include "gamefiles/infrastructure/Tweaks.h"
 #include "gamefiles/infrastructure/UnpackResources.h"
@@ -168,6 +169,14 @@ bool Session::start() {
             << "\n";
   for (const auto& name : report_.javaLoaded) {
     std::cout << "JNI_OnLoad of " << name << " ran\n";
+  }
+  // the reference's performance hooks, for this exact game library
+  if (report_.game.libraries.contains(std::string(kGameLibrary))) {
+    for (const auto& name : engine::installMemoHooks(*runtime_, *memory_,
+                                                     report_.game.libraries.at(std::string(kGameLibrary)).base,
+                                                     engine::memoHooks())) {
+      std::cout << "performance hook: " << name << "\n";
+    }
   }
   // where each library sits: a stop's pc reads as library + offset from these
   for (const auto& name : report_.game.order) {

@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <optional>
 #include <tuple>
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -137,13 +138,18 @@ class Shots {
 // the frame rate, on the output every 10 seconds
 class FrameRate {
  public:
+  // the time of one part of the frame (0 queue, 1 render, 2 swap), in seconds
+  void part(int which, double seconds) { parts_.at(static_cast<std::size_t>(which)) += seconds; }
   void frame() {
     ++frames_;
     auto now = Clock::now();
     auto passed = std::chrono::duration<double>(now - since_).count();
     if (passed < kEvery) return;
-    std::cout << "fps " << static_cast<int>(frames_ / passed) << "\n" << std::flush;
+    auto ms = [this](std::size_t i) { return static_cast<int>(parts_.at(i) * 1000.0 / frames_); };
+    std::cout << "fps " << static_cast<int>(frames_ / passed) << " (ms a frame: queue " << ms(0) << ", render "
+              << ms(1) << ", swap " << ms(2) << ")\n" << std::flush;
     frames_ = 0;
+    parts_ = {};
     since_ = now;
   }
 
@@ -152,6 +158,7 @@ class FrameRate {
   static constexpr double kEvery = 10.0;
   Clock::time_point since_ = Clock::now();
   int frames_ = 0;
+  std::array<double, 3> parts_{};
 };
 
 // Test aid: with RR3_TAPS="seconds:x,y;..." a tap (press, held 0.6 s as the reference does) at window
@@ -274,11 +281,19 @@ void play(const std::filesystem::path& folder, bool trace) {
         step("onTouchEndJNI", {0, 1}, {x, y});
       }
     }
+    using Clock = std::chrono::steady_clock;
+    auto seconds = [](Clock::time_point from) { return std::chrono::duration<double>(Clock::now() - from).count(); };
+    auto t = Clock::now();
     session.frameQueue();
+    rate.part(0, seconds(t));
+    t = Clock::now();
     step("onViewRenderJNI", {kLandscape, kRotation90});
+    rate.part(1, seconds(t));
     shots.frame();
-    rate.frame();
+    t = Clock::now();
     window->swap();
+    rate.part(2, seconds(t));
+    rate.frame();
   }
 }
 #endif

@@ -49,6 +49,7 @@ std::uint32_t Runtime::thunkOf(const std::string& name) {
   names_.push_back(name);
   auto host = functions_.find(name);
   handlers_.push_back(host == functions_.end() ? nullptr : &host->second);
+  (*fast_)[number].store(handlers_.back(), std::memory_order_release);
   thunkByName_[name] = number;
   return number;
 }
@@ -66,6 +67,13 @@ std::uintptr_t Runtime::resolve(const std::string& name) {
 }
 
 void Runtime::svc(std::uint32_t number, Registers& registers) {
+  if (!trace_ && number < kMaxThunks) {
+    if (const auto* fast = (*fast_)[number].load(std::memory_order_acquire)) {
+      Call call(registers);
+      (*fast)(call);
+      return;
+    }
+  }
   const HostFunction* host = nullptr;
   std::string name;
   {
@@ -79,6 +87,7 @@ void Runtime::svc(std::uint32_t number, Registers& registers) {
         if (late != functions_.end()) {
           handlers_[number] = &late->second;
           host = &late->second;
+          (*fast_)[number].store(host, std::memory_order_release);
         }
       }
     }
