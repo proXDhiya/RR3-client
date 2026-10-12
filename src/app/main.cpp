@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <sstream>
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <thread>
 #include <cstdlib>
@@ -271,7 +272,8 @@ class Pacing {
  public:
   Pacing() {
     auto cap = rr3::platform::current()->aid("RR3_FPS_CAP");
-    int fps = cap.empty() ? 0 : std::atoi(cap.c_str());
+    int fps = 0;
+    std::from_chars(cap.data(), cap.data() + cap.size(), fps);
     if (fps > 0) period_ = std::chrono::nanoseconds(1000000000LL / fps);
   }
   void frame() {
