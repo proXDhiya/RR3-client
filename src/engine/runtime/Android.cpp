@@ -1,6 +1,7 @@
 #include "engine/runtime/Android.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cctype>
 
 #include "engine/runtime/libc/Descriptors.h"
@@ -29,6 +30,13 @@ std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, platform::File
   libc::installAddresses(*runtime);
   auto& descriptors = libc::installFiles(*runtime, files, memory, paths, log);
   libc::installStdio(*runtime, descriptors, memory);
+  // sound: the volume and mute settings (100 and off unless set)
+  {
+    auto volume = platform::current()->aid("RR3_VOLUME");
+    int level = 100;
+    if (!volume.empty()) std::from_chars(volume.data(), volume.data() + volume.size(), level);
+    libc::installOpenSl(*runtime, memory, level, platform::current()->aid("RR3_MUTE") == "1");
+  }
   // one network for the process, as the PC has
   static auto network = platform::network();
   descriptors.network(network.get());

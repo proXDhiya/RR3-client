@@ -42,6 +42,11 @@ class Session {
 
   // everything the UI thread has queued, in rounds (without a window: after the start)
   std::size_t drainQueue();
+  // a native method of the game's ControllerManager (keyboard and gamepads), as activity()
+  std::string controllers(const std::string& name, std::vector<std::uint64_t> integers = {},
+                          const std::vector<float>& floats = {});
+  // a Java string for a native's arguments
+  std::uint64_t javaString(const std::string& text);
   // the UI thread's work, between two frames: at most the frame budget
   std::size_t frameQueue();
   // the view's size, for what Java tells of the screen
@@ -72,6 +77,9 @@ class Session {
 
   engine::StartReport report_;
   std::uint64_t activity_ = 0;
+  std::uint64_t controllers_ = 0;
+  std::string native(const std::string& className, std::uint64_t self, const std::string& name,
+                     std::vector<std::uint64_t> integers, const std::vector<float>& floats);
 };
 
 }  // namespace rr3::app

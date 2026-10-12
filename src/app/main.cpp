@@ -12,6 +12,9 @@
 #include <sstream>
 #include <array>
 #include <charconv>
+#include <cmath>
+#include <map>
+#include <set>
 #include <chrono>
 #include <thread>
 #include <cstdlib>
@@ -94,6 +97,7 @@ void startGame(const std::filesystem::path& folder, bool trace) {
 // screen orientation and rotation the game is told: landscape, turned 90 degrees
 constexpr std::uint64_t kLandscape = 2;
 constexpr std::uint64_t kRotation90 = 1;
+constexpr std::uint64_t kAndroidBack = 4;  // KEYCODE_BACK
 constexpr std::int32_t kWidth = 1280;
 constexpr std::int32_t kHeight = 720;
 
@@ -225,6 +229,82 @@ class Taps {
   Clock::time_point start_ = Clock::now();
 };
 
+// The keyboard as the game's gamepad, as the reference maps it (ControllerManager, what Android
+// gamepads use): Left/Right or A/D steer (ramped like a stick), Up/W throttle, Down/S brake, Enter A,
+// Backspace B, Space X, Tab Y, P Start, Q/E shoulders; arrows also move through menus.
+class Controls {
+ public:
+  using Key = rr3::platform::Key;
+  explicit Controls(rr3::app::Session& session) : session_(session) {}
+  void connect() {
+    // ControllerConnectedJNI(name, id, device, buttons it has)
+    constexpr std::uint64_t kAllButtons = 1 | 2 | 8 | 16 | 64 | 128 | 256 | 512;
+    session_.controllers("ControllerConnectedJNI", {session_.javaString("Keyboard"),
+                                                   session_.javaString("rr3-client-keyboard"), kKeyboard,
+                                                   kAllButtons});
+  }
+  void key(Key key, bool down) {
+    if (down) {
+      held_.insert(key);
+    } else {
+      held_.erase(key);
+    }
+    auto button = buttonOf(key);
+    if (button >= 0) {
+      session_.controllers("SetButtonValueJNI",
+                           {kKeyboard, down ? 1U : 0U, static_cast<std::uint64_t>(button)});
+    }
+  }
+  // per frame: steering ramps like a stick, throttle and brake are full triggers
+  void frame(double seconds) {
+    bool left = held_.contains(Key::Left) || held_.contains(Key::A);
+    bool right = held_.contains(Key::Right) || held_.contains(Key::D);
+    double target = (left ? -1.0 : 0.0) + (right ? 1.0 : 0.0);
+    double rate = target != 0.0 ? kSteerRate : kCentreRate;
+    steer_ = steer_ < target ? std::min(target, steer_ + rate * seconds) : std::max(target, steer_ - rate * seconds);
+    axis(kLeftX, static_cast<float>(steer_));
+    axis(kRightTrigger, held_.contains(Key::Up) || held_.contains(Key::W) ? 1.0F : 0.0F);
+    axis(kLeftTrigger, held_.contains(Key::Down) || held_.contains(Key::S) ? 1.0F : 0.0F);
+  }
+
+ private:
+  static constexpr std::uint64_t kKeyboard = 1000;
+  static constexpr int kLeftX = 0;
+  static constexpr int kLeftTrigger = 4;
+  static constexpr int kRightTrigger = 5;
+  static constexpr double kSteerRate = 5.0;   // full lock in 0.2 s
+  static constexpr double kCentreRate = 8.0;  // back to centre faster
+  static int buttonOf(Key key) {
+    // ControllerManager.ControllerButtons: A B X Y L1 R1 L2 R2 DPAD_LEFT DPAD_RIGHT DPAD_UP DPAD_DOWN
+    // SELECT START
+    switch (key) {
+      case Key::Enter: return 0;
+      case Key::Backspace: return 1;
+      case Key::Space: return 2;
+      case Key::Tab: return 3;
+      case Key::Q: return 4;
+      case Key::E: return 5;
+      case Key::Left: return 8;
+      case Key::Right: return 9;
+      case Key::Up: return 10;
+      case Key::Down: return 11;
+      case Key::P: return 13;
+      default: return -1;
+    }
+  }
+  void axis(int which, float value) {
+    auto& sent = sent_.at(static_cast<std::size_t>(which));
+    if (std::abs(sent - value) < kSame) return;
+    sent = value;
+    session_.controllers("SetJoystickValueJNI", {kKeyboard, static_cast<std::uint64_t>(which)}, {value});
+  }
+  static constexpr float kSame = 1e-3F;
+  rr3::app::Session& session_;
+  std::set<Key> held_;
+  double steer_ = 0;
+  std::array<float, 8> sent_{99, 99, 99, 99, 99, 99, 99, 99};
+};
+
 // Test aid: with RR3_CONTROL=<folder>, command files dropped there while the game runs are read and
 // removed: lines "tap X Y" (window pixels) and "shot NAME" (NAME.ppm in the same folder)
 class Control {
@@ -232,7 +312,7 @@ class Control {
   Control() : folder_(rr3::platform::current()->aid("RR3_CONTROL")) {
     if (!folder_.empty()) std::filesystem::create_directories(folder_);
   }
-  void frame(Taps& taps, Shots& shots) {
+  void frame(Taps& taps, Shots& shots, Controls& controls) {
     if (folder_.empty() || ++frames_ % kEveryFrames != 0) return;
     std::error_code error;
     std::vector<std::filesystem::path> files;
@@ -250,6 +330,18 @@ class Control {
           float x = 0;
           float y = 0;
           if (words >> x >> y) taps.now(x, y);
+        } else if (command == "key") {
+          std::string name;
+          std::string state;
+          if (words >> name >> state) {
+            static const std::map<std::string, rr3::platform::Key> kNames{
+                {"up", rr3::platform::Key::Up},       {"down", rr3::platform::Key::Down},
+                {"left", rr3::platform::Key::Left},   {"right", rr3::platform::Key::Right},
+                {"enter", rr3::platform::Key::Enter}, {"back", rr3::platform::Key::Backspace},
+                {"p", rr3::platform::Key::P}};
+            auto found = kNames.find(name);
+            if (found != kNames.end()) controls.key(found->second, state == "down");
+          }
         } else if (command == "shot") {
           std::string name;
           if (words >> name) shots.save(folder_ / (name + ".ppm"));
@@ -333,6 +425,9 @@ void play(const std::filesystem::path& folder, bool trace) {
   window->vsync(rr3::platform::current()->aid("RR3_VSYNC") == "1");
   Taps taps;
   Control control;
+  Controls controls(session);
+  controls.connect();
+  auto lastFrame = std::chrono::steady_clock::now();
   for (;;) {
     for (const auto& event : window->events()) {
       using Kind = rr3::platform::WindowEvent::Kind;
@@ -356,10 +451,20 @@ void play(const std::filesystem::path& folder, bool trace) {
                 kLandscape, kRotation90});
           break;
         case Kind::Key:
+          if (event.key == rr3::platform::Key::Escape) {
+            step(event.down ? "onKeyPressed" : "onKeyReleased", {kAndroidBack});
+          } else {
+            controls.key(event.key, event.down);
+          }
           break;
       }
     }
-    control.frame(taps, shots);
+    control.frame(taps, shots, controls);
+    {
+      auto now = std::chrono::steady_clock::now();
+      controls.frame(std::chrono::duration<double>(now - lastFrame).count());
+      lastFrame = now;
+    }
     for (auto [phase, x, y] : taps.due()) {
       if (phase == 0) {
         step("onTouchBeginJNI", {0}, {x, y});

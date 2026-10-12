@@ -103,9 +103,11 @@ add_library(rr3-platform STATIC
 target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-platform PUBLIC src)
 if(RR3_WINDOW)
-  target_sources(rr3-platform PRIVATE src/platform/linux/SdlWindow.cpp)
+  target_sources(rr3-platform PRIVATE src/platform/linux/SdlWindow.cpp src/platform/linux/SdlAudio.cpp)
   target_link_libraries(rr3-platform PRIVATE SDL2::SDL2-static)
   target_compile_definitions(rr3-platform PUBLIC RR3_WINDOW=1)
+else()
+  target_sources(rr3-platform PRIVATE src/platform/linux/NoAudio.cpp)
 endif()
 
 # gamefiles: the player's own copy of the game, checked before the game starts
@@ -154,6 +156,7 @@ add_library(rr3-engine STATIC
   src/engine/runtime/libc/Dynamic.cpp
   src/engine/runtime/libc/Addresses.cpp
   src/engine/runtime/libc/Network.cpp
+  src/engine/runtime/libc/OpenSl.cpp
   src/engine/jni/Java.cpp
   src/engine/jni/Jni.cpp
   src/engine/jni/classes/Language.cpp

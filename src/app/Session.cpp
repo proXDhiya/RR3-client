@@ -23,6 +23,7 @@ namespace {
 
 constexpr std::string_view kGameLibrary = "libRealRacing3.so";
 constexpr std::string_view kActivity = "com/firemint/realracing/MainActivity";
+constexpr std::string_view kControllers = "com/firemint/realracing/ControllerManager";
 constexpr std::string_view kLibraryFolder = "lib/arm64-v8a/";
 constexpr std::size_t kDeviceIdLength = 16;
 
@@ -198,6 +199,7 @@ bool Session::start() {
     return false;
   }
   activity_ = java_->make({std::string(kActivity), {}, {}});
+  controllers_ = java_->make({std::string(kControllers), {}, {}});
   java_->setStatic(std::string(kActivity), "instance", engine::jni::Value::handle(activity_));
   java_->natives([this](const std::string& className, const std::string& name, std::uint64_t self,
                         std::vector<std::uint64_t> integers) -> std::string {
@@ -258,9 +260,21 @@ void Session::asker(engine::jni::Vm::Ask ask) { java_->asker(std::move(ask)); }
 
 std::size_t Session::frameQueue() { return java_->runQueue(kQueueBudget); }
 
+std::string Session::controllers(const std::string& name, std::vector<std::uint64_t> integers,
+                                 const std::vector<float>& floats) {
+  return native(std::string(kControllers), controllers_, name, std::move(integers), floats);
+}
+
+std::uint64_t Session::javaString(const std::string& text) { return java_->string(text); }
+
 std::string Session::activity(const std::string& name, std::vector<std::uint64_t> integers,
                               const std::vector<float>& floats) {
-  auto native = jni_->native(std::string(kActivity), name);
+  return native(std::string(kActivity), activity_, name, std::move(integers), floats);
+}
+
+std::string Session::native(const std::string& className, std::uint64_t self, const std::string& name,
+                            std::vector<std::uint64_t> integers, const std::vector<float>& floats) {
+  auto native = jni_->native(className, name);
   if (!native) {
     return "the game has no native method " + name;
   }
@@ -269,7 +283,7 @@ std::string Session::activity(const std::string& name, std::vector<std::uint64_t
   for (float f : floats) {
     vectors.push_back(std::bit_cast<std::uint32_t>(f));
   }
-  return start_->callNative(*native, jni_->env(), activity_, integers, vectors);
+  return start_->callNative(*native, jni_->env(), self, integers, vectors);
 }
 
 }  // namespace rr3::app

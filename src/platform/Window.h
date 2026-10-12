@@ -9,12 +9,17 @@
 
 namespace rr3::platform {
 
+// the keys the game uses, whatever the system calls them
+enum class Key : std::uint8_t {
+  None, Up, Down, Left, Right, W, A, S, D, Enter, Backspace, Space, Tab, P, Q, E, Escape, F11
+};
+
 struct WindowEvent {
   enum class Kind : std::uint8_t { Quit, Press, Move, Release, Key, Resize };
   Kind kind = Kind::Quit;
   float x = 0;
   float y = 0;
-  std::int32_t key = 0;  // Kind::Key: the key's code
+  Key key = Key::None;   // Kind::Key: the key (repeats are not sent)
   bool down = false;     // Kind::Key: pressed or released
   std::int32_t width = 0;
   std::int32_t height = 0;

@@ -55,6 +55,9 @@ void installTime(Runtime& runtime);
 // newlocale and the *_l functions, UTF-8 multibyte conversions, strftime.
 void installLocale(Runtime& runtime);
 
+// OpenSL ES for FMOD, through the PC's sound output; volume 0..100, mute: nothing reaches the speakers
+void installOpenSl(Runtime& runtime, platform::Memory& memory, int volume, bool mute);
+
 // syscall(): futex, gettid, getrandom.
 void installSyscalls(Runtime& runtime);
 

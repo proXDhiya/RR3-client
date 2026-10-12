@@ -9,6 +9,30 @@ namespace {
 constexpr int kEsMajor = 3;
 constexpr int kEsMinor = 0;
 
+Key keyOf(SDL_Keycode code) {
+  switch (code) {
+    case SDLK_UP: return Key::Up;
+    case SDLK_DOWN: return Key::Down;
+    case SDLK_LEFT: return Key::Left;
+    case SDLK_RIGHT: return Key::Right;
+    case SDLK_w: return Key::W;
+    case SDLK_a: return Key::A;
+    case SDLK_s: return Key::S;
+    case SDLK_d: return Key::D;
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER: return Key::Enter;
+    case SDLK_BACKSPACE: return Key::Backspace;
+    case SDLK_SPACE: return Key::Space;
+    case SDLK_TAB: return Key::Tab;
+    case SDLK_p: return Key::P;
+    case SDLK_q: return Key::Q;
+    case SDLK_e: return Key::E;
+    case SDLK_ESCAPE: return Key::Escape;
+    case SDLK_F11: return Key::F11;
+    default: return Key::None;
+  }
+}
+
 class SdlWindow final : public Window {
  public:
   SdlWindow(SDL_Window* window, SDL_GLContext context) : window_(window), context_(context) {}
@@ -73,10 +97,11 @@ class SdlWindow final : public Window {
           break;
         case SDL_KEYDOWN:
         case SDL_KEYUP: {
+          if (e.key.repeat != 0) break;
           WindowEvent key{WindowEvent::Kind::Key};
-          key.key = e.key.keysym.sym;
+          key.key = keyOf(e.key.keysym.sym);
           key.down = e.type == SDL_KEYDOWN;
-          out.push_back(key);
+          if (key.key != Key::None) out.push_back(key);
           break;
         }
         case SDL_WINDOWEVENT:
