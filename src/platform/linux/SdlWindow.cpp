@@ -20,6 +20,8 @@ class SdlWindow final : public Window {
   SdlWindow(const SdlWindow&) = delete;
   SdlWindow& operator=(const SdlWindow&) = delete;
 
+  void vsync(bool on) override { SDL_GL_SetSwapInterval(on ? 1 : 0); }
+
   void* glFunction(const std::string& name) override { return SDL_GL_GetProcAddress(name.c_str()); }
   void swap() override { SDL_GL_SwapWindow(window_); }
   int ask(const std::string& title, const std::string& text,
@@ -125,7 +127,7 @@ std::unique_ptr<Window> openWindow(const std::string& title, std::int32_t width,
     SDL_Quit();
     return nullptr;
   }
-  SDL_GL_SetSwapInterval(1);
+  SDL_GL_SetSwapInterval(0);  // the frame cap paces the game (vsync is a setting)
   return std::make_unique<SdlWindow>(window, context);
 }
 

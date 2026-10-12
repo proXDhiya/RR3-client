@@ -8,8 +8,11 @@
 #include <cstdio>
 #include <optional>
 #include <tuple>
+#include <algorithm>
+#include <sstream>
 #include <array>
 #include <chrono>
+#include <thread>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -97,23 +100,28 @@ constexpr std::int32_t kHeight = 720;
 class Shots {
  public:
   explicit Shots(rr3::platform::Window& window) : window_(window) {
+    read_ = reinterpret_cast<ReadPixels>(window.glFunction("glReadPixels"));
     auto folder = rr3::platform::current()->aid("RR3_SHOTS");
     if (!folder.empty()) {
       folder_ = folder;
       std::filesystem::create_directories(folder_);
-      read_ = reinterpret_cast<ReadPixels>(window.glFunction("glReadPixels"));
     }
   }
   void frame() {
-    if (read_ == nullptr) return;
+    if (folder_.empty()) return;
     auto seconds = std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - start_).count();
     if (seconds < next_) return;
     next_ = seconds + kEvery;
+    save(folder_ / ("shot-" + std::to_string(seconds) + ".ppm"));
+  }
+  // the frame as a picture (PPM)
+  void save(const std::filesystem::path& file) {
+    if (read_ == nullptr) return;
     int w = window_.width();
     int h = window_.height();
     std::vector<unsigned char> rgba(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
     read_(0, 0, w, h, kRgba, kUnsignedByte, rgba.data());
-    std::ofstream out(folder_ / ("shot-" + std::to_string(seconds) + ".ppm"), std::ios::binary);
+    std::ofstream out(file, std::ios::binary);
     out << "P6\n" << w << " " << h << "\n255\n";
     for (int y = h - 1; y >= 0; --y) {
       for (int x = 0; x < w; ++x) {
@@ -179,6 +187,11 @@ class Taps {
       at = end + 1;
     }
   }
+  // a tap as soon as possible (the control folder)
+  void now(float x, float y) {
+    auto seconds = std::chrono::duration<double>(Clock::now() - start_).count();
+    taps_.insert(taps_.begin() + static_cast<std::ptrdiff_t>(next_), Tap{seconds, x, y});
+  }
   // the touches due now: (phase, x, y) with phase 0 press, 1 release
   std::vector<std::tuple<int, float, float>> due() {
     std::vector<std::tuple<int, float, float>> out;
@@ -209,6 +222,73 @@ class Taps {
   double releaseAt_ = 0;
   static constexpr double kHold = 0.6;
   Clock::time_point start_ = Clock::now();
+};
+
+// Test aid: with RR3_CONTROL=<folder>, command files dropped there while the game runs are read and
+// removed: lines "tap X Y" (window pixels) and "shot NAME" (NAME.ppm in the same folder)
+class Control {
+ public:
+  Control() : folder_(rr3::platform::current()->aid("RR3_CONTROL")) {
+    if (!folder_.empty()) std::filesystem::create_directories(folder_);
+  }
+  void frame(Taps& taps, Shots& shots) {
+    if (folder_.empty() || ++frames_ % kEveryFrames != 0) return;
+    std::error_code error;
+    std::vector<std::filesystem::path> files;
+    for (const auto& entry : std::filesystem::directory_iterator(folder_, error)) {
+      if (entry.is_regular_file() && entry.path().extension() == ".cmd") files.push_back(entry.path());
+    }
+    std::sort(files.begin(), files.end());
+    for (const auto& file : files) {
+      std::ifstream in(file);
+      for (std::string line; std::getline(in, line);) {
+        std::istringstream words(line);
+        std::string command;
+        words >> command;
+        if (command == "tap") {
+          float x = 0;
+          float y = 0;
+          if (words >> x >> y) taps.now(x, y);
+        } else if (command == "shot") {
+          std::string name;
+          if (words >> name) shots.save(folder_ / (name + ".ppm"));
+        }
+      }
+      in.close();
+      std::filesystem::remove(file, error);
+    }
+  }
+
+ private:
+  static constexpr int kEveryFrames = 10;
+  std::filesystem::path folder_;
+  int frames_ = 0;
+};
+
+// The frame cap: RR3_FPS_CAP frames a second (30, 60, 120, 144; empty or 0: no cap), a fixed cadence
+// held by sleeping, then spinning the last millisecond; RR3_VSYNC=1 waits for the screen instead
+class Pacing {
+ public:
+  Pacing() {
+    auto cap = rr3::platform::current()->aid("RR3_FPS_CAP");
+    int fps = cap.empty() ? 0 : std::atoi(cap.c_str());
+    if (fps > 0) period_ = std::chrono::nanoseconds(1000000000LL / fps);
+  }
+  void frame() {
+    if (period_.count() == 0) return;
+    next_ += period_;
+    auto now = Clock::now();
+    if (next_ < now - period_) next_ = now;  // fell behind: start the cadence again
+    constexpr auto kSpin = std::chrono::milliseconds(1);
+    if (next_ - now > kSpin) std::this_thread::sleep_for(next_ - now - kSpin);
+    while (Clock::now() < next_) {
+    }
+  }
+
+ private:
+  using Clock = std::chrono::steady_clock;
+  std::chrono::nanoseconds period_{0};
+  Clock::time_point next_ = Clock::now();
 };
 
 void play(const std::filesystem::path& folder, bool trace) {
@@ -247,7 +327,10 @@ void play(const std::filesystem::path& folder, bool trace) {
   std::cout << "playing\n";
   Shots shots(*window);
   FrameRate rate;
+  Pacing pacing;
+  window->vsync(rr3::platform::current()->aid("RR3_VSYNC") == "1");
   Taps taps;
+  Control control;
   for (;;) {
     for (const auto& event : window->events()) {
       using Kind = rr3::platform::WindowEvent::Kind;
@@ -274,6 +357,7 @@ void play(const std::filesystem::path& folder, bool trace) {
           break;
       }
     }
+    control.frame(taps, shots);
     for (auto [phase, x, y] : taps.due()) {
       if (phase == 0) {
         step("onTouchBeginJNI", {0}, {x, y});
@@ -293,6 +377,7 @@ void play(const std::filesystem::path& folder, bool trace) {
     t = Clock::now();
     window->swap();
     rate.part(2, seconds(t));
+    pacing.frame();
     rate.frame();
   }
 }

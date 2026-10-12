@@ -25,6 +25,8 @@ class Window {
   virtual ~Window() = default;
   // the host's OpenGL ES function of this name, or null
   virtual void* glFunction(const std::string& name) = 0;
+  // wait for the screen's refresh at each swap (on), or swap at once (off)
+  virtual void vsync(bool on) = 0;
   virtual void swap() = 0;
   virtual std::vector<WindowEvent> events() = 0;
   virtual std::int32_t width() const = 0;
