@@ -2,6 +2,8 @@
 // side, the libraries loaded and the activity started. Commands of the program build on it.
 #pragma once
 
+#include <deque>
+#include <mutex>
 #include <chrono>
 #include <filesystem>
 #include <functional>
@@ -45,6 +47,9 @@ class Session {
   // a native method of the game's ControllerManager (keyboard and gamepads), as activity()
   std::string controllers(const std::string& name, std::vector<std::uint64_t> integers = {},
                           const std::vector<float>& floats = {});
+  // a report of the stop in the logs folder (reason, library + offset, missing calls, the last
+  // game log lines); its file
+  std::filesystem::path crashReport(const std::string& reason);
   // a Java string for a native's arguments
   std::uint64_t javaString(const std::string& text);
   // the UI thread's work, between two frames: at most the frame budget
@@ -78,6 +83,10 @@ class Session {
   engine::StartReport report_;
   std::uint64_t activity_ = 0;
   std::uint64_t controllers_ = 0;
+  static constexpr std::size_t kRecentLines = 200;
+  std::mutex recentLock_;
+  std::deque<std::string> recent_;
+  void remember(const std::string& line);
   std::string native(const std::string& className, std::uint64_t self, const std::string& name,
                      std::vector<std::uint64_t> integers, const std::vector<float>& floats);
 };

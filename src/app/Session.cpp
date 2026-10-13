@@ -1,9 +1,13 @@
 #include "app/Session.h"
 
+#include <array>
 #include <bit>
+#include <cstdlib>
+#include <ctime>
 #include <fstream>
 #include <iostream>
 #include <random>
+#include <sstream>
 #include <thread>
 
 #include "engine/jni/classes/Classes.h"
@@ -63,8 +67,9 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
       engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath(), {}});
   runtime_ = engine::androidRuntime(
       *memory_, *files_, *paths_,
-      [](int priority, const std::string& tag, const std::string& text) {
+      [this](int priority, const std::string& tag, const std::string& text) {
         std::cout << "[game " << priority << " " << tag << "] " << text << "\n";
+        remember("[" + tag + "] " + text);
       });
   if (trace) {
     runtime_->trace([](const std::string& name) {
@@ -263,6 +268,46 @@ std::size_t Session::frameQueue() { return java_->runQueue(kQueueBudget); }
 std::string Session::controllers(const std::string& name, std::vector<std::uint64_t> integers,
                                  const std::vector<float>& floats) {
   return native(std::string(kControllers), controllers_, name, std::move(integers), floats);
+}
+
+void Session::remember(const std::string& line) {
+  std::lock_guard guard(recentLock_);
+  recent_.push_back(line);
+  if (recent_.size() > kRecentLines) recent_.pop_front();
+}
+
+std::filesystem::path Session::crashReport(const std::string& reason) {
+  // the stop's pc as library + offset
+  std::string where = "unknown";
+  auto at = reason.rfind("(pc ");
+  if (at != std::string::npos) {
+    auto pc = std::strtoull(reason.c_str() + at + 4, nullptr, 10);
+    for (const auto& [name, library] : report_.game.libraries) {
+      if (pc >= library.base && pc < library.base + library.size) {
+        std::ostringstream text;
+        text << name << "+0x" << std::hex << (pc - library.base);
+        where = text.str();
+      }
+    }
+  }
+  auto stamp = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+  std::array<char, 32> name{};
+  (void)std::strftime(name.data(), name.size(), "crash-%Y%m%d-%H%M%S.txt", std::localtime(&stamp));  // NOLINT
+  auto folder = platform::current()->folders().logs;
+  std::error_code error;
+  std::filesystem::create_directories(folder, error);
+  auto file = folder / name.data();
+  std::ofstream out(file);
+  out << "rr3-client crash report\n"
+      << "game version: " << version_.value_or("?") << "\n"
+      << "stopped: " << reason << "\n"
+      << "where: " << where << "\n"
+      << "calls the engine does not provide yet:";
+  for (const auto& missing : runtime_->missingCalls()) out << " " << missing;
+  out << "\n\nlast game log lines:\n";
+  std::lock_guard guard(recentLock_);
+  for (const auto& line : recent_) out << line << "\n";
+  return file;
 }
 
 std::uint64_t Session::javaString(const std::string& text) { return java_->string(text); }

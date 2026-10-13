@@ -411,6 +411,8 @@ void play(const std::filesystem::path& folder, bool trace) {
     auto stopped = session.activity(name, std::move(ints), floats);
     if (!stopped.empty()) {
       std::cout << "MainActivity." << name << " stopped: " << stopped << "\n";
+      std::cout << "crash report: " << session.crashReport("MainActivity." + name + ": " + stopped).string()
+                << "\n";
       end(false);
     }
   };
