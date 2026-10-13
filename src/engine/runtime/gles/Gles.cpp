@@ -1,3 +1,6 @@
+#include <vector>
+#include <string>
+#include <mutex>
 #include "engine/runtime/gles/Gles.h"
 
 #include <array>
@@ -305,6 +308,45 @@ void install(Runtime& runtime, const ProcAddress& host) {
     f->shape = shape(kinds);
     runtime.function(name, forwarder(f, host));
   }
+  // glGetString as the reference answers it: only the extensions it stands behind (and the driver
+  // has), vertex array objects always (ES 3 core); the version of the ES 2 context the game asked for
+  runtime.function("glGetString", [host](Call& c) {
+    static std::mutex lock;
+    static std::map<std::uint32_t, std::string> answers;
+    constexpr std::uint32_t kVersion = 0x1F02;
+    constexpr std::uint32_t kExtensionsName = 0x1F03;
+    static const std::vector<std::string> kWanted{
+        "GL_OES_depth24", "GL_OES_depth_texture", "GL_OES_packed_depth_stencil", "GL_OES_element_index_uint",
+        "GL_OES_rgb8_rgba8", "GL_OES_standard_derivatives", "GL_OES_texture_npot", "GL_OES_vertex_array_object",
+        "GL_OES_texture_half_float", "GL_OES_texture_float", "GL_OES_texture_half_float_linear",
+        "GL_OES_texture_float_linear", "GL_OES_compressed_ETC1_RGB8_texture", "GL_EXT_texture_filter_anisotropic",
+        "GL_EXT_discard_framebuffer", "GL_EXT_texture_compression_s3tc", "GL_EXT_texture_compression_dxt1",
+        "GL_EXT_blend_minmax", "GL_EXT_color_buffer_half_float", "GL_OES_fragment_precision_high",
+        "GL_EXT_texture_format_BGRA8888", "GL_EXT_shader_texture_lod", "GL_KHR_texture_compression_astc_ldr",
+        "GL_OES_texture_compression_astc"};
+    auto name = c.u32(0);
+    std::lock_guard guard(lock);
+    auto found = answers.find(name);
+    if (found == answers.end()) {
+      using GetString = const char* (*)(std::uint32_t);
+      auto get = reinterpret_cast<GetString>(host("glGetString"));
+      const char* raw = get != nullptr ? get(name) : nullptr;
+      if (raw == nullptr) return c.returns(std::uint64_t{0});
+      std::string text = raw;
+      if (name == kExtensionsName) {
+        std::string offered;
+        for (const auto& wanted : kWanted) {
+          bool has = (" " + text + " ").find(" " + wanted + " ") != std::string::npos;
+          if (has || wanted == "GL_OES_vertex_array_object") offered.append(offered.empty() ? "" : " ").append(wanted);
+        }
+        text = offered;
+      } else if (name == kVersion) {
+        text = "OpenGL ES 2.0 (" + text + ")";
+      }
+      found = answers.emplace(name, std::move(text)).first;
+    }
+    c.returns(found->second.c_str());
+  });
   // extensions: a thunk of the runtime each, handed out by eglGetProcAddress
   auto extensions = std::make_shared<std::map<std::string, std::uintptr_t>>();
   for (const auto& [name, kinds] : kExtensions) {
