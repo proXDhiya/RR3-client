@@ -17,6 +17,7 @@
 #include "engine/runtime/gles/Gles.h"
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/AssetCache.h"
+#include "gamefiles/infrastructure/EventOverlay.h"
 #include "gamefiles/infrastructure/StandInFiles.h"
 #include "engine/runtime/Memo.h"
 #include "offline/OfflineServer.h"
@@ -183,6 +184,35 @@ bool Session::start() {
   }
   if (!cache.error.empty()) {
     std::cout << "asset cache list: " << cache.error << "\n";
+  }
+  // the server's event schedule in copies of the game's event data (every round kept open, with or
+  // without a server)
+  {
+    gamefiles::Schedule schedule;
+    if (server_) {
+      platform::HttpRequest request;
+      request.url = server_->url + "/" + server_->apkVersion + "/events/schedule";
+      request.headers = {{"Authorization", "Bearer " + server_->token}};
+      std::string why;
+      auto reply = platform::http(request, why);
+      if (reply && reply->status == 200) {
+        if (auto parsed = gamefiles::parseSchedule(std::string(reply->body.begin(), reply->body.end()))) {
+          schedule = *parsed;
+        }
+      } else {
+        std::cout << "events: the server's schedule is not available (" << (reply ? std::to_string(reply->status) : why)
+                  << ")\n";
+      }
+    }
+    auto library = game_.apkEntry(std::string(kLibraryFolder) + std::string(kGameLibrary));
+    auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    auto events = gamefiles::writeEventOverlay(depot, overlayDepot, library.value_or(std::vector<std::uint8_t>{}),
+                                               schedule, now);
+    if (events.written) {
+      std::cout << "events: " << events.rounds.size() << " rounds and " << events.series.size()
+                << " series on the server's dates, every round open\n";
+    }
+    if (!events.error.empty()) std::cout << "events: " << events.error << "\n";
   }
   // stand-ins for the files this copy of the game lacks
   auto standIns = gamefiles::writeStandIns(depot, overlayDepot);

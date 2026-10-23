@@ -117,6 +117,7 @@ add_library(rr3-gamefiles STATIC
   src/gamefiles/domain/ApkVersion.cpp
   src/gamefiles/domain/GameCheck.cpp
   src/gamefiles/domain/StandIns.cpp
+  src/gamefiles/domain/EventDates.cpp
   src/gamefiles/application/CheckGame.cpp
   src/gamefiles/infrastructure/ZipArchive.cpp
   src/gamefiles/infrastructure/BinaryXml.cpp
@@ -125,6 +126,8 @@ add_library(rr3-gamefiles STATIC
   src/gamefiles/infrastructure/Md5.cpp
   src/gamefiles/infrastructure/AssetCache.cpp
   src/gamefiles/infrastructure/StandInFiles.cpp
+  src/gamefiles/infrastructure/GameCipher.cpp
+  src/gamefiles/infrastructure/EventOverlay.cpp
   src/gamefiles/infrastructure/Tweaks.cpp)
 target_compile_options(rr3-gamefiles PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-gamefiles PUBLIC src)
@@ -211,6 +214,7 @@ add_executable(rr3-client-tests
   tests/engine/GlesTest.cpp
   tests/gamefiles/PrepareTest.cpp
   tests/gamefiles/StandInsTest.cpp
+  tests/gamefiles/EventDatesTest.cpp
   tests/engine/JavaClassesTest.cpp
   tests/engine/TextTest.cpp
   tests/engine/NetworkTest.cpp
