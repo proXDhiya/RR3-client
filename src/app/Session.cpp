@@ -1,5 +1,7 @@
 #include "app/Session.h"
 
+#include <nlohmann/json.hpp>
+
 #include <array>
 #include <bit>
 #include <cstdlib>
@@ -18,6 +20,7 @@
 #include "gamefiles/infrastructure/StandInFiles.h"
 #include "engine/runtime/Memo.h"
 #include "offline/OfflineServer.h"
+#include "platform/Http.h"
 #include "gamefiles/infrastructure/Tweaks.h"
 #include "gamefiles/infrastructure/UnpackResources.h"
 #include "platform/Platform.h"
@@ -65,12 +68,21 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   std::filesystem::create_directories(profile_);
   paths_ = std::make_unique<engine::AndroidPaths>(
       engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath(), {}});
+  // the chosen server (task 5 writes it at sign-in): none, the offline server answers the game
+  if (std::ifstream in(profile_ / "server.json"); in) {
+    auto saved = nlohmann::json::parse(in, nullptr, false);
+    if (saved.is_object() && saved.contains("url") && saved.contains("token")) {
+      server_ = bridge::ServerSettings{saved.value("url", ""), version_.value_or(""), saved.value("token", "")};
+      while (!server_->url.empty() && server_->url.back() == '/') server_->url.pop_back();
+    }
+  }
   runtime_ = engine::androidRuntime(
       *memory_, *files_, *paths_,
       [this](int priority, const std::string& tag, const std::string& text) {
         std::cout << "[game " << priority << " " << tag << "] " << text << "\n";
         remember("[" + tag + "] " + text);
-      });
+      },
+      server_ ? bridge::hostOf(server_->url) : std::string());
   if (trace) {
     runtime_->trace([](const std::string& name) {
       std::cerr << "call " << name << " thread " << std::this_thread::get_id() << '\n'
@@ -98,12 +110,17 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
       profile_ / "achievements.json", [] {
         return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
       });
+  if (server_) {
+    bridge_ = std::make_shared<bridge::ServerBridge>(
+        *server_, &platform::http, *offline_, [](const std::string& text) { std::cout << "[bridge] " << text << "\n"; });
+    std::cout << "server: " << server_->url << "\n";
+  }
   engine::jni::installCloudCell(
       *java_, {deviceId(profile_),
-               [server = offline_](const std::string& method, const std::string& url,
-                                   const std::vector<std::pair<std::string, std::string>>&,
-                                   const std::vector<std::uint8_t>& body) -> std::optional<engine::jni::HttpResponse> {
-                 auto r = server->handle(method, url, body);
+               [server = offline_, through = bridge_](
+                   const std::string& method, const std::string& url, const std::vector<std::pair<std::string, std::string>>&,
+                   const std::vector<std::uint8_t>& body) -> std::optional<engine::jni::HttpResponse> {
+                 auto r = through ? through->handle(method, url, body) : server->handle(method, url, body);
                  if (!r) return std::nullopt;
                  return engine::jni::HttpResponse{r->status, std::move(r->headers), std::move(r->body)};
                }});

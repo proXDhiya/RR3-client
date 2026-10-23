@@ -99,8 +99,10 @@ set(RR3_WARNINGS -Wall -Wextra -Wpedantic -Werror)
 # platform: everything that depends on the operating system, one implementation per system
 add_library(rr3-platform STATIC
   src/platform/linux/LinuxPlatform.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxFiles.cpp
-  src/platform/linux/LinuxNetwork.cpp)
+  src/platform/linux/LinuxNetwork.cpp
+  src/platform/linux/BeastHttp.cpp)
 target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
+target_link_libraries(rr3-platform PRIVATE Boost::boost)
 target_include_directories(rr3-platform PUBLIC src)
 if(RR3_WINDOW)
   target_sources(rr3-platform PRIVATE src/platform/linux/SdlWindow.cpp src/platform/linux/SdlAudio.cpp)
@@ -179,9 +181,15 @@ target_compile_options(rr3-offline PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-offline PUBLIC src)
 target_link_libraries(rr3-offline PUBLIC ZLIB::ZLIB PRIVATE nlohmann_json::nlohmann_json)
 
+# bridge: the game's online calls to the chosen RR3-server
+add_library(rr3-bridge STATIC src/bridge/ServerBridge.cpp)
+target_compile_options(rr3-bridge PRIVATE ${RR3_WARNINGS})
+target_include_directories(rr3-bridge PUBLIC src)
+target_link_libraries(rr3-bridge PUBLIC rr3-offline rr3-platform)
+
 add_executable(rr3-client src/app/main.cpp src/app/Session.cpp)
 target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
-target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform rr3-offline)
+target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge nlohmann_json::nlohmann_json)
 
 enable_testing()
 add_executable(rr3-client-tests
@@ -201,11 +209,12 @@ add_executable(rr3-client-tests
   tests/engine/TextTest.cpp
   tests/engine/NetworkTest.cpp
   tests/engine/ScanTest.cpp
-  tests/offline/OfflineServerTest.cpp)
+  tests/offline/OfflineServerTest.cpp
+  tests/bridge/ServerBridgeTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE
-  rr3-gamefiles rr3-engine rr3-platform rr3-offline ZLIB::ZLIB GTest::gtest_main nlohmann_json::nlohmann_json)
+  rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge ZLIB::ZLIB GTest::gtest_main nlohmann_json::nlohmann_json)
 
 # a tiny ARM64 library the engine's tests load and run, built by clang for ARM64
 find_program(RR3_ARM64_CC NAMES clang clang-18 REQUIRED)

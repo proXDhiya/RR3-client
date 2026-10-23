@@ -1,0 +1,96 @@
+// The server bridge: the game's online calls to the chosen server, with the token; offline when the
+// server cannot be reached; every other host closed.
+#include <gtest/gtest.h>
+
+#include <filesystem>
+
+#include "bridge/ServerBridge.h"
+
+namespace {
+
+using rr3::bridge::pathOf;
+using rr3::bridge::ServerBridge;
+using rr3::bridge::ServerSettings;
+using rr3::platform::HttpReply;
+using rr3::platform::HttpRequest;
+
+rr3::offline::OfflineServer offlineServer() {
+  return {std::filesystem::temp_directory_path() / "rr3-bridge-test.json", [] { return 1700000000.0; }};
+}
+
+TEST(ServerBridge, CloudCellCallGoesToTheServerWithTheToken) {
+  auto offline = offlineServer();
+  HttpRequest seen;
+  ServerBridge bridge({"http://192.168.1.5:8080", "14.0.1", "abc"},
+                      [&seen](const HttpRequest& r, std::string&) {
+                        seen = r;
+                        return std::optional<HttpReply>(HttpReply{200, {{"X-Request-Start", "1.5"}}, {1, 2, 3}});
+                      },
+                      offline, [](const std::string&) {});
+  std::vector<std::uint8_t> body{9, 9};
+  auto reply = bridge.handle("POST", "https://0037-connect.cloudcell.com:443/CC_Sync.php", body);
+  ASSERT_TRUE(reply);
+  EXPECT_EQ(seen.url, "http://192.168.1.5:8080/14.0.1/CC_Sync.php");
+  EXPECT_EQ(seen.method, "POST");
+  EXPECT_EQ(seen.body, body);
+  bool token = false;
+  for (const auto& [name, value] : seen.headers) token |= name == "Authorization" && value == "Bearer abc";
+  EXPECT_TRUE(token);
+  EXPECT_EQ(reply->status, 200);
+  EXPECT_EQ(reply->body, (std::vector<std::uint8_t>{1, 2, 3}));
+  bridge.handle("POST", "https://0037-connect.cloudcell.com:443/time", {});
+  EXPECT_EQ(seen.url, "http://192.168.1.5:8080/14.0.1/time");
+}
+
+TEST(ServerBridge, EaHostsStayClosed) {
+  auto offline = offlineServer();
+  int calls = 0;
+  ServerBridge bridge({"http://127.0.0.1:8080", "14.0.1", "abc"},
+                      [&calls](const HttpRequest&, std::string&) {
+                        ++calls;
+                        return std::optional<HttpReply>(HttpReply{200, {}, {}});
+                      },
+                      offline, [](const std::string&) {});
+  EXPECT_FALSE(bridge.handle("POST", "https://0037-assets.cloudcell.com:443//assetman/assetManDownloadPackHash.php", {}));
+  EXPECT_FALSE(bridge.handle("GET", "https://firemonkeys.akamaized.net/rr3/live/x.bin", {}));
+  EXPECT_EQ(calls, 0);
+}
+
+TEST(ServerBridge, UnreachableServerPlaysOffline) {
+  auto offline = offlineServer();
+  int calls = 0;
+  std::string logged;
+  ServerBridge bridge({"http://127.0.0.1:9", "14.0.1", "abc"},
+                      [&calls](const HttpRequest&, std::string& why) {
+                        ++calls;
+                        why = "connection refused";
+                        return std::optional<HttpReply>();
+                      },
+                      offline, [&logged](const std::string& text) { logged = text; });
+  auto reply = bridge.handle("POST", "https://0037-connect.cloudcell.com:443/time", {});
+  ASSERT_TRUE(reply) << "the offline server answers";
+  EXPECT_EQ(reply->status, 200);
+  EXPECT_FALSE(bridge.online());
+  EXPECT_NE(logged.find("connection refused"), std::string::npos);
+  bridge.handle("POST", "https://0037-connect.cloudcell.com:443/time", {});
+  EXPECT_EQ(calls, 1) << "no new try once offline";
+}
+
+TEST(ServerBridge, RefusedTokenPlaysOffline) {
+  auto offline = offlineServer();
+  ServerBridge bridge({"http://127.0.0.1:8080", "14.0.1", "old"},
+                      [](const HttpRequest&, std::string&) { return std::optional<HttpReply>(HttpReply{401, {}, {}}); },
+                      offline, [](const std::string&) {});
+  auto reply = bridge.handle("POST", "https://0037-connect.cloudcell.com:443/time", {});
+  ASSERT_TRUE(reply);
+  EXPECT_EQ(reply->status, 200);
+  EXPECT_FALSE(bridge.online());
+}
+
+TEST(ServerBridge, PathOfGameUrls) {
+  EXPECT_EQ(pathOf("https://a.cloudcell.com:443//assetman/x.php"), "/assetman/x.php");
+  EXPECT_EQ(pathOf("https://a.cloudcell.com:443/CC_Sync.php?x=1"), "/CC_Sync.php");
+  EXPECT_EQ(rr3::bridge::hostOf("http://192.168.1.5:8080"), "192.168.1.5");
+}
+
+}  // namespace

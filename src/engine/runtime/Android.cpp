@@ -12,7 +12,8 @@
 namespace rr3::engine {
 
 std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, platform::Files& files,
-                                        const AndroidPaths& paths, const libc::LogSink& log) {
+                                        const AndroidPaths& paths, const libc::LogSink& log,
+                                        const std::string& multiplayerHost) {
   auto runtime = std::make_unique<Runtime>(memory);
   libc::installStrings(*runtime);
   libc::installMemory(*runtime);
@@ -42,7 +43,8 @@ std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, platform::File
   descriptors.network(network.get());
   auto host = network->hostName();
   std::transform(host.begin(), host.end(), host.begin(), [](unsigned char ch) { return std::tolower(ch); });
-  auto multiplayer = platform::current()->aid("RR3_MP_SERVER");
+  // the multiplayer host: the chosen server's, else the test aid, else this PC
+  auto multiplayer = multiplayerHost.empty() ? platform::current()->aid("RR3_MP_SERVER") : multiplayerHost;
   libc::installNetwork(*runtime, descriptors, memory, {host, multiplayer.empty() ? "127.0.0.1" : multiplayer});
   return runtime;
 }
