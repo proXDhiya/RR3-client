@@ -430,12 +430,15 @@ void play(const std::filesystem::path& folder, bool trace) {
   Controls controls(session);
   controls.connect();
   auto lastFrame = std::chrono::steady_clock::now();
+  auto lastUpload = lastFrame;
+  constexpr auto kUploadEvery = std::chrono::minutes(5);
   for (;;) {
     for (const auto& event : window->events()) {
       using Kind = rr3::platform::WindowEvent::Kind;
       switch (event.kind) {
         case Kind::Quit:
           step("onPauseJNI");
+          session.uploadSave();  // the game saved as it paused
           end(true);
         case Kind::Press:
           step("onTouchBeginJNI", {0}, {event.x, event.y});
@@ -462,6 +465,15 @@ void play(const std::filesystem::path& folder, bool trace) {
       }
     }
     control.frame(taps, shots, controls);
+    if (std::chrono::steady_clock::now() - lastUpload > kUploadEvery) {
+      lastUpload = std::chrono::steady_clock::now();
+      if (session.uploadSave() == rr3::saves::SaveSync::Upload::Stale) {
+        window->ask("Real Racing 3",
+                    "This career was played on another PC since this one started. The newer save "
+                    "loads at the next start; progress made here from now on is not kept.",
+                    {"OK"});
+      }
+    }
     {
       auto now = std::chrono::steady_clock::now();
       controls.frame(std::chrono::duration<double>(now - lastFrame).count());

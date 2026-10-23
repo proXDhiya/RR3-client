@@ -19,6 +19,7 @@
 #include "engine/runtime/Runtime.h"
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "bridge/ServerBridge.h"
+#include "saves/application/SaveSync.h"
 #include "offline/OfflineServer.h"
 #include "platform/Files.h"
 #include "platform/Memory.h"
@@ -51,6 +52,8 @@ class Session {
   // a report of the stop in the logs folder (reason, library + offset, missing calls, the last
   // game log lines); its file
   std::filesystem::path crashReport(const std::string& reason);
+  // the progress to the server (nothing without one): while playing and at close
+  saves::SaveSync::Upload uploadSave();
   // a Java string for a native's arguments
   std::uint64_t javaString(const std::string& text);
   // the UI thread's work, between two frames: at most the frame budget
@@ -80,7 +83,8 @@ class Session {
   std::function<void*(const std::string&)> procAddress_;
   std::shared_ptr<offline::OfflineServer> offline_;
   std::optional<bridge::ServerSettings> server_;
-  std::shared_ptr<bridge::ServerBridge> bridge_;  // the window's GL, once it exists
+  std::shared_ptr<bridge::ServerBridge> bridge_;
+  std::unique_ptr<saves::SaveSync> saves_;  // the window's GL, once it exists
   static void report(const std::string& name, const std::string& stopped);
 
   engine::StartReport report_;

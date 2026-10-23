@@ -63,8 +63,11 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   platform::keepFreedMemoryMapped();
   memory_ = platform::memory();
   files_ = platform::files();
-  // a test profile: the player's profiles come with task 5
-  profile_ = platform::current()->folders().data / "profiles" / "test";
+  // the profile: one account on one server, its own save and overlay (the launcher chooses it;
+  // RR3_PROFILE names one, "test" unless set)
+  auto chosen = platform::current()->aid("RR3_PROFILE");
+  if (chosen.empty() || chosen.find_first_of("/\\.") != std::string::npos) chosen = "test";
+  profile_ = platform::current()->folders().data / "profiles" / chosen;
   std::filesystem::create_directories(profile_);
   paths_ = std::make_unique<engine::AndroidPaths>(
       engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath(), {}});
@@ -111,6 +114,9 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
         return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
       });
   if (server_) {
+    saves_ = std::make_unique<saves::SaveSync>(
+        profile_, saves::SaveServer{server_->url, server_->apkVersion, server_->token}, &platform::http,
+        [](const std::string& text) { std::cout << "[save] " << text << "\n"; });
     bridge_ = std::make_shared<bridge::ServerBridge>(
         *server_, &platform::http, *offline_, [](const std::string& text) { std::cout << "[bridge] " << text << "\n"; });
     std::cout << "server: " << server_->url << "\n";
@@ -152,6 +158,8 @@ void Session::graphics(const std::function<void*(const std::string&)>& procAddre
 }
 
 bool Session::start() {
+  // the save first: a newer revision on the server is in place before the game reads its files
+  if (saves_) saves_->atStart();
   // as UnpackAssetsActivity does before the game: the APK's base resources, into the overlay of
   // <external files>/apk (the game reads them from there)
   auto unpacked = gamefiles::UnpackResources(game_).run(profile_ / "overlay" / "apk");
@@ -325,6 +333,10 @@ std::filesystem::path Session::crashReport(const std::string& reason) {
   std::lock_guard guard(recentLock_);
   for (const auto& line : recent_) out << line << "\n";
   return file;
+}
+
+saves::SaveSync::Upload Session::uploadSave() {
+  return saves_ ? saves_->upload() : saves::SaveSync::Upload::Stopped;
 }
 
 std::uint64_t Session::javaString(const std::string& text) { return java_->string(text); }

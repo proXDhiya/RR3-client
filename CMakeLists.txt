@@ -181,6 +181,12 @@ target_compile_options(rr3-offline PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-offline PUBLIC src)
 target_link_libraries(rr3-offline PUBLIC ZLIB::ZLIB PRIVATE nlohmann_json::nlohmann_json)
 
+# saves: a profile's progress kept in step with the server
+add_library(rr3-saves STATIC src/saves/domain/SaveSet.cpp src/saves/application/SaveSync.cpp)
+target_compile_options(rr3-saves PRIVATE ${RR3_WARNINGS})
+target_include_directories(rr3-saves PUBLIC src)
+target_link_libraries(rr3-saves PUBLIC rr3-platform ZLIB::ZLIB PRIVATE nlohmann_json::nlohmann_json)
+
 # bridge: the game's online calls to the chosen RR3-server
 add_library(rr3-bridge STATIC src/bridge/ServerBridge.cpp)
 target_compile_options(rr3-bridge PRIVATE ${RR3_WARNINGS})
@@ -189,7 +195,7 @@ target_link_libraries(rr3-bridge PUBLIC rr3-offline rr3-platform)
 
 add_executable(rr3-client src/app/main.cpp src/app/Session.cpp)
 target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
-target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge nlohmann_json::nlohmann_json)
+target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge rr3-saves nlohmann_json::nlohmann_json)
 
 enable_testing()
 add_executable(rr3-client-tests
@@ -210,11 +216,12 @@ add_executable(rr3-client-tests
   tests/engine/NetworkTest.cpp
   tests/engine/ScanTest.cpp
   tests/offline/OfflineServerTest.cpp
-  tests/bridge/ServerBridgeTest.cpp)
+  tests/bridge/ServerBridgeTest.cpp
+  tests/saves/SaveSyncTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE
-  rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge ZLIB::ZLIB GTest::gtest_main nlohmann_json::nlohmann_json)
+  rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge rr3-saves ZLIB::ZLIB GTest::gtest_main nlohmann_json::nlohmann_json)
 
 # a tiny ARM64 library the engine's tests load and run, built by clang for ARM64
 find_program(RR3_ARM64_CC NAMES clang clang-18 REQUIRED)
