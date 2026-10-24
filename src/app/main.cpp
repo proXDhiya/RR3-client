@@ -30,6 +30,7 @@
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "platform/Memory.h"
+#include "diagnostics/SessionLog.h"
 #include "platform/Platform.h"
 #include "platform/Window.h"
 
@@ -79,7 +80,10 @@ int loadGame(const std::filesystem::path& folder) {
   std::_Exit(ok ? 0 : 1);
 }
 
+std::unique_ptr<rr3::diagnostics::SessionLog> sessionLog();
+
 void startGame(const std::filesystem::path& folder, bool trace) {
+  [[maybe_unused]] auto log = sessionLog();  // the session folder, kept until the end
   rr3::app::Session session(folder, trace);
   std::string why;
   if (!session.ready(why)) {
@@ -151,6 +155,7 @@ class Shots {
 // the frame rate, on the output every 10 seconds
 class FrameRate {
  public:
+  explicit FrameRate(rr3::diagnostics::SessionLog* log = nullptr) : log_(log) {}
   // the time of one part of the frame (0 queue, 1 render, 2 swap), in seconds
   void part(int which, double seconds) { parts_.at(static_cast<std::size_t>(which)) += seconds; }
   void frame() {
@@ -161,6 +166,7 @@ class FrameRate {
     auto ms = [this](std::size_t i) { return static_cast<int>(parts_.at(i) * 1000.0 / frames_); };
     std::cout << "fps " << static_cast<int>(frames_ / passed) << " (ms a frame: queue " << ms(0) << ", render "
               << ms(1) << ", swap " << ms(2) << ")\n" << std::flush;
+    if (log_ != nullptr) log_->metrics(static_cast<int>(frames_ / passed), ms(0), ms(1), ms(2));
     frames_ = 0;
     parts_ = {};
     since_ = now;
@@ -172,6 +178,7 @@ class FrameRate {
   Clock::time_point since_ = Clock::now();
   int frames_ = 0;
   std::array<double, 3> parts_{};
+  rr3::diagnostics::SessionLog* log_;
 };
 
 // Test aid: with RR3_TAPS="seconds:x,y;..." a tap (press, held 0.6 s as the reference does) at window
@@ -385,7 +392,19 @@ class Pacing {
   Clock::time_point next_ = Clock::now();
 };
 
+// the session folder of this start (logs, errors, metrics), the newest RR3_SESSIONS_KEPT (20) kept
+std::unique_ptr<rr3::diagnostics::SessionLog> sessionLog() {
+  auto kept = rr3::platform::current()->aid("RR3_SESSIONS_KEPT");
+  std::size_t keep = 20;
+  if (!kept.empty()) std::from_chars(kept.data(), kept.data() + kept.size(), keep);
+  auto log = std::make_unique<rr3::diagnostics::SessionLog>(rr3::platform::current()->folders().logs, std::max<std::size_t>(keep, 1));
+  log->capture();
+  std::cout << "session log: " << log->folder().string() << "\n";
+  return log;
+}
+
 void play(const std::filesystem::path& folder, bool trace) {
+  auto log = sessionLog();
   rr3::app::Session session(folder, trace);
   std::string why;
   if (!session.ready(why)) {
@@ -422,7 +441,7 @@ void play(const std::filesystem::path& folder, bool trace) {
   step("onWindowFocusChangedJNI", {1});
   std::cout << "playing\n";
   Shots shots(*window);
-  FrameRate rate;
+  FrameRate rate(log.get());
   Pacing pacing;
   window->vsync(rr3::platform::current()->aid("RR3_VSYNC") == "1");
   Taps taps;
