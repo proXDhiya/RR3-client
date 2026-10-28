@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstring>
 #include <deque>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -125,6 +126,8 @@ void feed(Sound& s, Object* o) {
   std::memcpy(reinterpret_cast<void*>(block), &block, sizeof(block));  // NOLINT(performance-no-int-to-ptr)
   cpu->setThreadPointer(block);
   auto output = s.mute ? nullptr : platform::openAudio(o->rate, o->channels, o->bits);
+  std::cout << "sound: " << o->rate << " Hz, " << o->channels << " channels, " << o->bits << " bit, "
+            << (output ? "to the speakers" : s.mute ? "muted" : "no sound device: silent") << "\n";
   const auto bytesPerSecond = static_cast<std::uint64_t>(o->rate) * static_cast<std::uint64_t>(o->channels) *
                               static_cast<std::uint64_t>(o->bits / 8);
   const auto target = static_cast<std::uint32_t>(bytesPerSecond * kQueuedMs / 1000);
