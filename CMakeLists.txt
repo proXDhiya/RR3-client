@@ -9,6 +9,7 @@ include(FetchContent)
 
 find_package(ZLIB REQUIRED)
 find_package(Boost 1.57 REQUIRED)
+find_package(OpenSSL REQUIRED)
 
 # dynarmic: the ARM64 JIT of the engine (azahar-emu fork), pinned, with its bundled externals
 set(DYNARMIC_USE_BUNDLED_EXTERNALS ON CACHE BOOL "" FORCE)
@@ -102,7 +103,7 @@ add_library(rr3-platform STATIC
   src/platform/linux/LinuxNetwork.cpp
   src/platform/linux/BeastHttp.cpp)
 target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
-target_link_libraries(rr3-platform PRIVATE Boost::boost)
+target_link_libraries(rr3-platform PRIVATE Boost::boost OpenSSL::SSL OpenSSL::Crypto)
 target_include_directories(rr3-platform PUBLIC src)
 if(RR3_WINDOW)
   target_sources(rr3-platform PRIVATE src/platform/linux/SdlWindow.cpp src/platform/linux/SdlAudio.cpp)

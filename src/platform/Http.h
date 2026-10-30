@@ -1,5 +1,6 @@
-// The PC's HTTP client, for the server bridge. http:// only for now (a server on this PC or the home
-// network); https:// answers with the reason until the TLS library is part of the build.
+// The PC's HTTP client, for the server bridge, the saves and the launcher: http:// (a server on this PC
+// or the home network) and https:// (checked against the system's certificate authorities and the
+// server's name).
 #pragma once
 
 #include <chrono>
