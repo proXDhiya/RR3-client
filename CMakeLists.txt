@@ -197,10 +197,10 @@ target_compile_options(rr3-diagnostics PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-diagnostics PUBLIC src)
 
 # bridge: the game's online calls to the chosen RR3-server
-add_library(rr3-bridge STATIC src/bridge/ServerBridge.cpp)
+add_library(rr3-bridge STATIC src/bridge/ServerBridge.cpp src/bridge/TokenSource.cpp)
 target_compile_options(rr3-bridge PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-bridge PUBLIC src)
-target_link_libraries(rr3-bridge PUBLIC rr3-offline rr3-platform)
+target_link_libraries(rr3-bridge PUBLIC rr3-offline rr3-platform PRIVATE nlohmann_json::nlohmann_json)
 
 # launcher: the native desktop app (Qt Quick) that chooses a server, signs in and plays
 add_library(rr3-launcher-core STATIC src/launcher/domain/Profile.cpp src/launcher/application/Accounts.cpp

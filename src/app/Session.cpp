@@ -76,7 +76,8 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   if (std::ifstream in(profile_ / "server.json"); in) {
     auto saved = nlohmann::json::parse(in, nullptr, false);
     if (saved.is_object() && saved.contains("url") && saved.contains("token")) {
-      server_ = bridge::ServerSettings{saved.value("url", ""), version_.value_or(""), saved.value("token", "")};
+      server_ = bridge::ServerSettings{saved.value("url", ""), version_.value_or(""), saved.value("token", ""),
+                                       saved.value("refresh", "")};
       while (!server_->url.empty() && server_->url.back() == '/') server_->url.pop_back();
     }
   }
@@ -115,11 +116,16 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
         return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
       });
   if (server_) {
+    tokens_ = std::make_shared<bridge::TokenSource>(server_->url, server_->token, server_->refresh, &platform::http,
+                                                    profile_ / "server.json");
     saves_ = std::make_unique<saves::SaveSync>(
-        profile_, saves::SaveServer{server_->url, server_->apkVersion, server_->token}, &platform::http,
-        [](const std::string& text) { std::cout << "[save] " << text << "\n"; });
+        profile_,
+        saves::SaveServer{server_->url, server_->apkVersion, server_->token,
+                          [tokens = tokens_] { return tokens->access(); }, [tokens = tokens_] { return tokens->renew(); }},
+        &platform::http, [](const std::string& text) { std::cout << "[save] " << text << "\n"; });
     bridge_ = std::make_shared<bridge::ServerBridge>(
-        *server_, &platform::http, *offline_, [](const std::string& text) { std::cout << "[bridge] " << text << "\n"; });
+        *server_, &platform::http, *offline_, [](const std::string& text) { std::cout << "[bridge] " << text << "\n"; },
+        tokens_);
     std::cout << "server: " << server_->url << "\n";
   }
   engine::jni::installCloudCell(

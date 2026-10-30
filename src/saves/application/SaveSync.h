@@ -21,6 +21,8 @@ struct SaveServer {
   std::string url;  // http://host:port
   std::string apkVersion;
   std::string token;
+  std::function<std::string()> currentToken;  // the token now, when it can be renewed
+  std::function<bool()> renew;                // renews an expired token
 };
 
 class SaveSync {

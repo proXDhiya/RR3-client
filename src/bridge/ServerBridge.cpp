@@ -26,8 +26,13 @@ std::string hostOf(const std::string& url) {
   return url.substr(start, end == std::string::npos ? std::string::npos : end - start);
 }
 
-ServerBridge::ServerBridge(ServerSettings settings, Http http, offline::OfflineServer& offline, Log log)
-    : settings_(std::move(settings)), http_(std::move(http)), offline_(offline), log_(std::move(log)) {}
+ServerBridge::ServerBridge(ServerSettings settings, Http http, offline::OfflineServer& offline, Log log,
+                           std::shared_ptr<TokenSource> tokens)
+    : settings_(std::move(settings)),
+      http_(std::move(http)),
+      offline_(offline),
+      log_(std::move(log)),
+      tokens_(std::move(tokens)) {}
 
 std::optional<offline::Response> ServerBridge::handle(const std::string& method, const std::string& url,
                                                       std::span<const std::uint8_t> body) {
@@ -37,11 +42,16 @@ std::optional<offline::Response> ServerBridge::handle(const std::string& method,
     platform::HttpRequest request;
     request.method = method.empty() ? "POST" : method;
     request.url = settings_.url + "/" + settings_.apkVersion + path;
-    request.headers = {{"Authorization", "Bearer " + settings_.token},
-                       {"Content-Type", "application/octet-stream"}};
+    auto token = [this] { return tokens_ ? tokens_->access() : settings_.token; };
+    request.headers = {{"Authorization", "Bearer " + token()}, {"Content-Type", "application/octet-stream"}};
     request.body.assign(body.begin(), body.end());
     std::string why;
     auto reply = http_(request, why);
+    // an expired token: renewed once, then the same request again
+    if (reply && reply->status == kUnauthorized && tokens_ && tokens_->renew()) {
+      request.headers[0].second = "Bearer " + token();
+      reply = http_(request, why);
+    }
     if (reply && reply->status != kUnauthorized) {
       return offline::Response{reply->status, std::move(reply->headers), std::move(reply->body)};
     }

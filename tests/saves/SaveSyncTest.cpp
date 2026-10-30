@@ -80,7 +80,7 @@ TEST(SaveSync, UploadThenUnchangedThenDownloadElsewhere) {
   auto a = freshProfile("a");
   write(a / "overlay/doc/career.dat", "level 7");
   write(a / "overlay/apk/res/big.txt", "game data");
-  SaveSync first(a, {"http://x", "14.0.1", "t"}, http, [](const std::string&) {});
+  SaveSync first(a, {"http://x", "14.0.1", "t", {}, {}}, http, [](const std::string&) {});
   first.atStart();
   EXPECT_EQ(first.upload(), SaveSync::Upload::Done);
   EXPECT_EQ(server.revision, 1);
@@ -88,7 +88,7 @@ TEST(SaveSync, UploadThenUnchangedThenDownloadElsewhere) {
   EXPECT_EQ(server.puts, 1);
   // a second PC signs in: revision 1 in place before the game starts
   auto b = freshProfile("b");
-  SaveSync second(b, {"http://x", "14.0.1", "t"}, http, [](const std::string&) {});
+  SaveSync second(b, {"http://x", "14.0.1", "t", {}, {}}, http, [](const std::string&) {});
   second.atStart();
   EXPECT_EQ(read(b / "overlay/doc/career.dat"), "level 7");
   EXPECT_FALSE(std::filesystem::exists(b / "overlay/apk/res/big.txt"));
@@ -101,19 +101,19 @@ TEST(SaveSync, StaleUploadTakesTheNewerAtTheNextStart) {
   auto a = freshProfile("stale-a");
   auto b = freshProfile("stale-b");
   write(a / "overlay/doc/career.dat", "from a");
-  SaveSync pcA(a, {"http://x", "14.0.1", "t"}, http, [](const std::string&) {});
+  SaveSync pcA(a, {"http://x", "14.0.1", "t", {}, {}}, http, [](const std::string&) {});
   pcA.atStart();
-  SaveSync pcB(b, {"http://x", "14.0.1", "t"}, http, [](const std::string&) {});
+  SaveSync pcB(b, {"http://x", "14.0.1", "t", {}, {}}, http, [](const std::string&) {});
   pcB.atStart();
   write(b / "overlay/doc/career.dat", "from b");
   ASSERT_EQ(pcB.upload(), SaveSync::Upload::Done);  // revision 1 from B
   write(a / "overlay/doc/career.dat", "from a, later");
   std::string told;
-  SaveSync pcA2(a, {"http://x", "14.0.1", "t"}, http, [&told](const std::string& t) { told = t; });
+  SaveSync pcA2(a, {"http://x", "14.0.1", "t", {}, {}}, http, [&told](const std::string& t) { told = t; });
   EXPECT_EQ(pcA2.upload(), SaveSync::Upload::Stale);
   EXPECT_NE(told.find("newer"), std::string::npos);
   EXPECT_EQ(pcA2.upload(), SaveSync::Upload::Stopped);
-  SaveSync nextStart(a, {"http://x", "14.0.1", "t"}, http, [](const std::string&) {});
+  SaveSync nextStart(a, {"http://x", "14.0.1", "t", {}, {}}, http, [](const std::string&) {});
   nextStart.atStart();
   EXPECT_EQ(read(a / "overlay/doc/career.dat"), "from b");
   EXPECT_EQ(nextStart.revision(), 1);

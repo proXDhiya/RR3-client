@@ -97,7 +97,8 @@ std::optional<platform::HttpReply> SaveSync::call(const std::string& method, con
   platform::HttpRequest request;
   request.method = method;
   request.url = server_.url + "/" + server_.apkVersion + "/save";
-  request.headers = {{"Authorization", "Bearer " + server_.token}};
+  auto token = [this] { return server_.currentToken ? server_.currentToken() : server_.token; };
+  request.headers = {{"Authorization", "Bearer " + token()}};
   if (method == "PUT") {
     request.headers.emplace_back("Content-Type", "application/octet-stream");
     request.headers.emplace_back("X-Base-Revision", std::to_string(base));
@@ -105,6 +106,11 @@ std::optional<platform::HttpReply> SaveSync::call(const std::string& method, con
   request.body = body;
   std::string why;
   auto reply = http_(request, why);
+  constexpr int kUnauthorized = 401;
+  if (reply && reply->status == kUnauthorized && server_.renew && server_.renew()) {  // expired: renewed once
+    request.headers[0].second = "Bearer " + token();
+    reply = http_(request, why);
+  }
   if (!reply) log_("save: the server cannot be reached (" + why + ")");
   return reply;
 }

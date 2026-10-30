@@ -83,6 +83,7 @@ class Session {
   std::function<void*(const std::string&)> procAddress_;
   std::shared_ptr<offline::OfflineServer> offline_;
   std::optional<bridge::ServerSettings> server_;
+  std::shared_ptr<bridge::TokenSource> tokens_;
   std::shared_ptr<bridge::ServerBridge> bridge_;
   std::unique_ptr<saves::SaveSync> saves_;  // the window's GL, once it exists
   static void report(const std::string& name, const std::string& stopped);
