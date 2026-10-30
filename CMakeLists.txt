@@ -202,6 +202,30 @@ target_compile_options(rr3-bridge PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-bridge PUBLIC src)
 target_link_libraries(rr3-bridge PUBLIC rr3-offline rr3-platform)
 
+# launcher: the native desktop app (Qt Quick) that chooses a server, signs in and plays
+add_library(rr3-launcher-core STATIC src/launcher/domain/Profile.cpp src/launcher/application/Accounts.cpp
+  src/launcher/infrastructure/ProfileStore.cpp)
+target_compile_options(rr3-launcher-core PRIVATE ${RR3_WARNINGS})
+target_include_directories(rr3-launcher-core PUBLIC src)
+target_link_libraries(rr3-launcher-core PUBLIC rr3-platform PRIVATE nlohmann_json::nlohmann_json)
+
+find_package(Qt6 6.4 COMPONENTS Quick QuickControls2 OPTIONAL_COMPONENTS)
+if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND)
+  qt_standard_project_setup()
+  foreach(page Main PlayPage ProfilesPage SettingsPage LogsPage)
+    set_source_files_properties(src/launcher/ui/qml/${page}.qml PROPERTIES QT_RESOURCE_ALIAS ${page}.qml)
+  endforeach()
+  qt_add_executable(rr3-launcher src/launcher/ui/main.cpp src/launcher/ui/Backend.cpp)
+  qt_add_qml_module(rr3-launcher URI Rr3Launcher VERSION 1.0
+    QML_FILES src/launcher/ui/qml/Main.qml src/launcher/ui/qml/PlayPage.qml src/launcher/ui/qml/ProfilesPage.qml
+              src/launcher/ui/qml/SettingsPage.qml src/launcher/ui/qml/LogsPage.qml
+    RESOURCE_PREFIX /)
+  target_compile_options(rr3-launcher PRIVATE ${RR3_WARNINGS})
+  target_link_libraries(rr3-launcher PRIVATE rr3-launcher-core rr3-gamefiles rr3-platform Qt6::Quick Qt6::QuickControls2)
+else()
+  message(WARNING "Qt 6 Quick missing: the client is built without its launcher (see the README)")
+endif()
+
 add_executable(rr3-client src/app/main.cpp src/app/Session.cpp)
 target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
 target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge rr3-saves rr3-diagnostics nlohmann_json::nlohmann_json)
@@ -228,11 +252,12 @@ add_executable(rr3-client-tests
   tests/offline/OfflineServerTest.cpp
   tests/bridge/ServerBridgeTest.cpp
   tests/saves/SaveSyncTest.cpp
-  tests/diagnostics/SessionLogTest.cpp)
+  tests/diagnostics/SessionLogTest.cpp
+  tests/launcher/AccountsTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE
-  rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge rr3-saves rr3-diagnostics ZLIB::ZLIB GTest::gtest_main nlohmann_json::nlohmann_json)
+  rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge rr3-saves rr3-diagnostics rr3-launcher-core ZLIB::ZLIB GTest::gtest_main nlohmann_json::nlohmann_json)
 
 # a tiny ARM64 library the engine's tests load and run, built by clang for ARM64
 find_program(RR3_ARM64_CC NAMES clang clang-18 REQUIRED)

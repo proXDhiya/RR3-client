@@ -12,7 +12,9 @@ Debian 12), install the tools once:
 sudo apt install build-essential cmake ninja-build git zlib1g-dev libboost-dev clang lld \
   clang-format clang-tidy libxext-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev \
   libxss-dev libxkbcommon-dev libegl-dev libgles-dev libpulse-dev libasound2-dev libssl-dev \
-  qt6-base-dev qt6-declarative-dev
+  qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-controls \
+  qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-templates \
+  qml6-module-qtquick-window qml6-module-qtqml-workerscript qml6-module-qtcore
 ```
 
 Then build and test (the first build also fetches dynarmic and GoogleTest at pinned versions):
