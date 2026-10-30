@@ -54,3 +54,18 @@ It prints the APK version when the data is complete (exit code 0), or names each
 ```
 
 `--trace` lists every system call the game makes, for diagnostics.
+
+The launcher (`./out/linux/rr3-launcher`) is the player's way in: choose the game data folder in
+Settings, add a profile with a server address (or none, to play offline), sign in in your browser,
+then Play. Keys in the game: arrows or WASD drive, Enter and Backspace confirm and go back, P pauses,
+Escape is the Android back key.
+
+## Package
+
+```sh
+cd out/linux && cpack          # rr3-client-<version>-linux-x86_64.deb and .tar.gz
+sudo apt install ./rr3-client-*.deb
+```
+
+The package holds the client, the launcher, its menu entry and icon, never a file of the game: each
+player brings their own copy (see Game data).

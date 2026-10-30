@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RR3 Client
+Comment=Choose a server, sign in and play
+Exec=rr3-launcher
+Icon=rr3-launcher
+Terminal=false
+Categories=Game;RacingGame;
