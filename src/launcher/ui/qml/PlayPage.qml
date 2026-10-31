@@ -31,6 +31,7 @@ ColumnLayout {
             }
             Label {
                 text: {
+                    if (backend.current.length === 0) return qsTr("Choose a profile, or add one in Profiles.")
                     switch (backend.compatibility) {
                     case 1: return qsTr("Compatible: the server supports your game %1.").arg(backend.gameVersion)
                     case 2: return qsTr("Incompatible version: the server supports %1, your game is %2.")
