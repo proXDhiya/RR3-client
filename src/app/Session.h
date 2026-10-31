@@ -95,6 +95,7 @@ class Session {
   std::mutex recentLock_;
   std::deque<std::string> recent_;
   void remember(const std::string& line);
+  static std::string quality();
   std::string native(const std::string& className, std::uint64_t self, const std::string& name,
                      std::vector<std::uint64_t> integers, const std::vector<float>& floats);
 };

@@ -23,7 +23,9 @@ bool isError(const std::string& line);
 class SessionLog {
  public:
   // a new session folder under logs; keep: how many sessions stay
-  SessionLog(const std::filesystem::path& logs, std::size_t keep);
+  // level: DEBUG, INFO (everything), WARNING (warnings and errors of the game), ERROR (errors only);
+  // errors.log always has every error
+  SessionLog(const std::filesystem::path& logs, std::size_t keep, std::string level = "INFO");
   ~SessionLog();
   SessionLog(const SessionLog&) = delete;
   SessionLog& operator=(const SessionLog&) = delete;
@@ -38,6 +40,7 @@ class SessionLog {
 
  private:
   std::filesystem::path folder_;
+  std::string level_;
   std::mutex lock_;
   std::ofstream console_;
   std::ofstream errors_;

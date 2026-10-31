@@ -32,6 +32,10 @@ class Window {
   virtual void* glFunction(const std::string& name) = 0;
   // wait for the screen's refresh at each swap (on), or swap at once (off)
   virtual void vsync(bool on) = 0;
+  // the whole screen (on) or a window (off); fullscreen() tells which
+  virtual void setFullscreen(bool on) = 0;
+  virtual bool fullscreen() const = 0;
+  virtual void setTitle(const std::string& title) = 0;
   virtual void swap() = 0;
   virtual std::vector<WindowEvent> events() = 0;
   virtual std::int32_t width() const = 0;

@@ -71,7 +71,7 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   profile_ = platform::current()->folders().data / "profiles" / chosen;
   std::filesystem::create_directories(profile_);
   paths_ = std::make_unique<engine::AndroidPaths>(
-      engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath(), {}});
+      engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath(), quality()});
   // the chosen server (task 5 writes it at sign-in): none, the offline server answers the game
   if (std::ifstream in(profile_ / "server.json"); in) {
     auto saved = nlohmann::json::parse(in, nullptr, false);
@@ -149,6 +149,15 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
 }
 
 Session::~Session() = default;
+
+std::string Session::quality() {
+  // the launcher's graphics setting: one of the game's own device-tier profiles
+  auto chosen = platform::current()->aid("RR3_QUALITY_PROFILE");
+  for (const char* known : {"AndroidLow", "AndroidMid", "AndroidHigh", "AndroidXtraHigh"}) {
+    if (chosen == known) return chosen;
+  }
+  return {};
+}
 
 bool Session::ready(std::string& why) const {
   if (version_) {

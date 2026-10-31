@@ -5,6 +5,7 @@
 #include <chrono>
 #include <ctime>
 #include <iostream>
+#include <utility>
 #include <regex>
 #include <vector>
 
@@ -60,7 +61,8 @@ bool isError(const std::string& line) {
   return false;
 }
 
-SessionLog::SessionLog(const std::filesystem::path& logs, std::size_t keep) {
+SessionLog::SessionLog(const std::filesystem::path& logs, std::size_t keep, std::string level)
+    : level_(std::move(level)) {
   auto sessions = logs / "sessions";
   std::error_code error;
   std::filesystem::create_directories(sessions, error);
@@ -96,8 +98,11 @@ void SessionLog::capture() {
 void SessionLog::line(const std::string& text) {
   auto clean = masked(text);
   std::lock_guard guard(lock_);
-  console_ << clean << '\n';
-  if (isError(clean)) {
+  bool error = isError(clean);
+  bool warning = clean.starts_with("[game 5 ");
+  bool keep = level_ == "ERROR" ? error : level_ == "WARNING" ? (error || warning || !clean.starts_with("[game ")) : true;
+  if (keep) console_ << clean << '\n';
+  if (error) {
     errors_ << clean << '\n';
     errors_.flush();
   }

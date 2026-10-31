@@ -45,6 +45,13 @@ class SdlWindow final : public Window {
   SdlWindow& operator=(const SdlWindow&) = delete;
 
   void vsync(bool on) override { SDL_GL_SetSwapInterval(on ? 1 : 0); }
+  void setFullscreen(bool on) override {
+    SDL_SetWindowFullscreen(window_, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+  }
+  bool fullscreen() const override {
+    return (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN_DESKTOP;
+  }
+  void setTitle(const std::string& title) override { SDL_SetWindowTitle(window_, title.c_str()); }
 
   void* glFunction(const std::string& name) override { return SDL_GL_GetProcAddress(name.c_str()); }
   void swap() override { SDL_GL_SwapWindow(window_); }

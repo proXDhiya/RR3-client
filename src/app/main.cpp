@@ -37,7 +37,7 @@
 namespace {
 
 constexpr std::string_view kUsage =
-    "usage: rr3-client check-game|load-game|start-game|play [--trace] [folder]\n";
+    "usage: rr3-client check-game|load-game|start-game|play [--trace] [--width W --height H] [--fullscreen] [folder]\n";
 
 int checkGame(const std::filesystem::path& folder) {
   rr3::gamefiles::FolderGame game(folder);
@@ -155,12 +155,21 @@ class Shots {
 // the frame rate, on the output every 10 seconds
 class FrameRate {
  public:
-  explicit FrameRate(rr3::diagnostics::SessionLog* log = nullptr) : log_(log) {}
+  explicit FrameRate(rr3::diagnostics::SessionLog* log = nullptr, rr3::platform::Window* title = nullptr)
+      : log_(log), title_(title) {}
   // the time of one part of the frame (0 queue, 1 render, 2 swap), in seconds
   void part(int which, double seconds) { parts_.at(static_cast<std::size_t>(which)) += seconds; }
   void frame() {
     ++frames_;
+    ++titleFrames_;
     auto now = Clock::now();
+    // the frame rate in the window's title, every second (RR3_TITLE_FPS, on unless 0)
+    auto titlePassed = std::chrono::duration<double>(now - titleSince_).count();
+    if (title_ != nullptr && titlePassed >= 1.0) {
+      title_->setTitle("Real Racing 3  ·  " + std::to_string(static_cast<int>(titleFrames_ / titlePassed)) + " fps");
+      titleFrames_ = 0;
+      titleSince_ = now;
+    }
     auto passed = std::chrono::duration<double>(now - since_).count();
     if (passed < kEvery) return;
     auto ms = [this](std::size_t i) { return static_cast<int>(parts_.at(i) * 1000.0 / frames_); };
@@ -179,6 +188,9 @@ class FrameRate {
   int frames_ = 0;
   std::array<double, 3> parts_{};
   rr3::diagnostics::SessionLog* log_;
+  rr3::platform::Window* title_;
+  Clock::time_point titleSince_ = Clock::now();
+  int titleFrames_ = 0;
 };
 
 // Test aid: with RR3_TAPS="seconds:x,y;..." a tap (press, held 0.6 s as the reference does) at window
@@ -370,7 +382,8 @@ class Control {
 class Pacing {
  public:
   Pacing() {
-    auto cap = rr3::platform::current()->aid("RR3_FPS_CAP");
+    auto cap = rr3::platform::current()->aid("RR3_FPS");  // the launcher's name; RR3_FPS_CAP as well
+    if (cap.empty()) cap = rr3::platform::current()->aid("RR3_FPS_CAP");
     int fps = 0;
     std::from_chars(cap.data(), cap.data() + cap.size(), fps);
     if (fps > 0) period_ = std::chrono::nanoseconds(1000000000LL / fps);
@@ -397,11 +410,21 @@ std::unique_ptr<rr3::diagnostics::SessionLog> sessionLog() {
   auto kept = rr3::platform::current()->aid("RR3_SESSIONS_KEPT");
   std::size_t keep = 20;
   if (!kept.empty()) std::from_chars(kept.data(), kept.data() + kept.size(), keep);
-  auto log = std::make_unique<rr3::diagnostics::SessionLog>(rr3::platform::current()->folders().logs, std::max<std::size_t>(keep, 1));
+  auto level = rr3::platform::current()->aid("RR3_LOG_LEVEL");
+  auto log = std::make_unique<rr3::diagnostics::SessionLog>(rr3::platform::current()->folders().logs,
+                                                            std::max<std::size_t>(keep, 1), level.empty() ? "INFO" : level);
   log->capture();
   std::cout << "session log: " << log->folder().string() << "\n";
   return log;
 }
+
+// how the game's window opens: --width, --height, --fullscreen (the launcher's settings)
+struct WindowOptions {
+  std::int32_t width = kWidth;
+  std::int32_t height = kHeight;
+  bool fullscreen = false;
+};
+WindowOptions windowOptions;
 
 void play(const std::filesystem::path& folder, bool trace) {
   auto log = sessionLog();
@@ -411,11 +434,12 @@ void play(const std::filesystem::path& folder, bool trace) {
     std::cout << why;
     end(false);
   }
-  auto window = rr3::platform::openWindow("Real Racing 3", kWidth, kHeight, why);
+  auto window = rr3::platform::openWindow("Real Racing 3", windowOptions.width, windowOptions.height, why);
   if (!window) {
     std::cout << "no window: " << why << "\n";
     end(false);
   }
+  if (windowOptions.fullscreen) window->setFullscreen(true);
   session.graphics([&window](const std::string& name) { return window->glFunction(name); });
   session.screen(window->width(), window->height());
   session.asker([&window](const std::string& title, const std::string& text,
@@ -441,7 +465,7 @@ void play(const std::filesystem::path& folder, bool trace) {
   step("onWindowFocusChangedJNI", {1});
   std::cout << "playing\n";
   Shots shots(*window);
-  FrameRate rate(log.get());
+  FrameRate rate(log.get(), rr3::platform::current()->aid("RR3_TITLE_FPS") == "0" ? nullptr : window.get());
   Pacing pacing;
   window->vsync(rr3::platform::current()->aid("RR3_VSYNC") == "1");
   Taps taps;
@@ -475,7 +499,9 @@ void play(const std::filesystem::path& folder, bool trace) {
                 kLandscape, kRotation90});
           break;
         case Kind::Key:
-          if (event.key == rr3::platform::Key::Escape) {
+          if (event.key == rr3::platform::Key::F11) {
+            if (event.down) window->setFullscreen(!window->fullscreen());
+          } else if (event.key == rr3::platform::Key::Escape) {
             step(event.down ? "onKeyPressed" : "onKeyReleased", {kAndroidBack});
           } else {
             controls.key(event.key, event.down);
@@ -529,6 +555,24 @@ int main(int argc, char** argv) {
   std::span<char*> all(argv, static_cast<std::size_t>(argc));
   std::vector<std::string_view> args(all.begin(), all.end());
   bool trace = std::erase(args, std::string_view("--trace")) > 0;
+#ifdef RR3_WINDOW
+  windowOptions.fullscreen = std::erase(args, std::string_view("--fullscreen")) > 0;
+  for (auto [flag, target] : {std::pair{std::string_view("--width"), &windowOptions.width},
+                              std::pair{std::string_view("--height"), &windowOptions.height}}) {
+    auto at = std::find(args.begin(), args.end(), flag);
+    if (at == args.end()) continue;
+    if (at + 1 == args.end()) {
+      std::cerr << kUsage;
+      return 2;
+    }
+    auto text = *(at + 1);
+    std::from_chars(text.data(), text.data() + text.size(), *target);
+    args.erase(at, at + 2);
+  }
+  constexpr std::int32_t kSmallest = 640;
+  windowOptions.width = std::max(windowOptions.width, kSmallest);
+  windowOptions.height = std::max(windowOptions.height, kSmallest * 9 / 16);
+#endif
   if (args.size() < 2 || args.size() > 3) {
     std::cerr << kUsage;
     return 2;
