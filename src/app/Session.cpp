@@ -14,6 +14,7 @@
 
 #include "engine/jni/classes/Classes.h"
 #include "engine/runtime/Android.h"
+#include "engine/runtime/gles/Frames.h"
 #include "engine/runtime/gles/Gles.h"
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/AssetCache.h"
@@ -170,7 +171,12 @@ bool Session::ready(std::string& why) const {
 
 void Session::graphics(const std::function<void*(const std::string&)>& procAddress) {
   procAddress_ = procAddress;
-  engine::gles::install(*runtime_, procAddress);
+  // the launcher's settings: anti-aliasing (RR3_MSAA=0 turns it off) and the render scale (RR3_UPSCALE)
+  bool msaa = platform::current()->aid("RR3_MSAA") != "0";
+  engine::gles::install(*runtime_, procAddress, msaa);
+  frames_ = engine::gles::installFrames(*runtime_, procAddress, screenWidth_, screenHeight_,
+                                        engine::gles::renderScale(platform::current()->aid("RR3_UPSCALE")), msaa);
+  if (frames_) std::cout << "render scale: " << frames_->describe() << "\n";
 }
 
 bool Session::start() {
@@ -329,7 +335,20 @@ std::size_t Session::drainQueue() {
   return total;
 }
 
-void Session::screen(int width, int height) { java_->screen(width, height); }
+void Session::screen(int width, int height) {
+  screenWidth_ = width;
+  screenHeight_ = height;
+  auto [w, h] = frames_ ? frames_->resize(width, height) : std::pair{width, height};
+  java_->screen(w, h);
+}
+
+std::pair<int, int> Session::gameSize() const {
+  return frames_ ? frames_->gameSize() : std::pair{screenWidth_, screenHeight_};
+}
+
+void Session::present() {
+  if (frames_) frames_->present();
+}
 
 void Session::asker(engine::jni::Vm::Ask ask) { java_->asker(std::move(ask)); }
 

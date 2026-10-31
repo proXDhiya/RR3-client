@@ -301,7 +301,7 @@ HostFunction forwarder(const std::shared_ptr<Forward>& f, const ProcAddress& hos
 
 }  // namespace
 
-void install(Runtime& runtime, const ProcAddress& host) {
+void install(Runtime& runtime, const ProcAddress& host, bool msaa) {
   for (const auto& [name, kinds] : kCore) {
     auto f = std::make_shared<Forward>();
     f->name = name;
@@ -310,7 +310,7 @@ void install(Runtime& runtime, const ProcAddress& host) {
   }
   // glGetString as the reference answers it: only the extensions it stands behind (and the driver
   // has), vertex array objects always (ES 3 core); the version of the ES 2 context the game asked for
-  runtime.function("glGetString", [host](Call& c) {
+  runtime.function("glGetString", [host, msaa](Call& c) {
     static std::mutex lock;
     static std::map<std::uint32_t, std::string> answers;
     constexpr std::uint32_t kVersion = 0x1F02;
@@ -339,6 +339,7 @@ void install(Runtime& runtime, const ProcAddress& host) {
           bool has = (" " + text + " ").find(" " + wanted + " ") != std::string::npos;
           if (has || wanted == "GL_OES_vertex_array_object") offered.append(offered.empty() ? "" : " ").append(wanted);
         }
+        if (msaa) offered.append(offered.empty() ? "" : " ").append("GL_EXT_multisampled_render_to_texture");
         text = offered;
       } else if (name == kVersion) {
         text = "OpenGL ES 2.0 (" + text + ")";
@@ -356,11 +357,13 @@ void install(Runtime& runtime, const ProcAddress& host) {
     runtime.function(std::string("EXT.") + name, forwarder(f, host));
     (*extensions)[name] = runtime.resolve(std::string("EXT.") + name);
   }
-  runtime.function("eglGetProcAddress", [extensions, host](Call& c) {
+  runtime.function("eglGetProcAddress", [extensions, host, msaa](Call& c) {
     std::string name = c.text(0) != nullptr ? c.text(0) : "";
     auto found = extensions->find(name);
-    // an extension the host's driver has, through its thunk; any other answers NULL (not offered)
-    c.returns(found != extensions->end() && host(name) != nullptr ? found->second : 0);
+    // an extension the host's driver has, through its thunk, or one the engine emulates; any other answers
+    // NULL (not offered)
+    bool emulated = msaa && name == "glFramebufferTexture2DMultisampleEXT";
+    c.returns(found != extensions->end() && (emulated || host(name) != nullptr) ? found->second : 0);
   });
   // EGL is the client's own: the game asks only for its display and its strings
   runtime.function("eglGetDisplay", [](Call& c) { c.returns(std::uint64_t{1}); });

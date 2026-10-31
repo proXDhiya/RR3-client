@@ -110,6 +110,8 @@ class Shots {
  public:
   explicit Shots(rr3::platform::Window& window) : window_(window) {
     read_ = reinterpret_cast<ReadPixels>(window.glFunction("glReadPixels"));
+    bind_ = reinterpret_cast<BindFramebuffer>(window.glFunction("glBindFramebuffer"));
+    get_ = reinterpret_cast<GetIntegerv>(window.glFunction("glGetIntegerv"));
     auto folder = rr3::platform::current()->aid("RR3_SHOTS");
     if (!folder.empty()) {
       folder_ = folder;
@@ -129,7 +131,12 @@ class Shots {
     int w = window_.width();
     int h = window_.height();
     std::vector<unsigned char> rgba(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
+    // the window itself (framebuffer 0), not the game's own picture when it is scaled
+    int previous = 0;
+    if (get_ != nullptr) get_(kReadBinding, &previous);
+    if (bind_ != nullptr) bind_(kReadFramebuffer, 0);
     read_(0, 0, w, h, kRgba, kUnsignedByte, rgba.data());
+    if (bind_ != nullptr) bind_(kReadFramebuffer, static_cast<unsigned>(previous));
     std::ofstream out(file, std::ios::binary);
     out << "P6\n" << w << " " << h << "\n255\n";
     for (int y = h - 1; y >= 0; --y) {
@@ -142,12 +149,18 @@ class Shots {
  private:
   using Clock = std::chrono::steady_clock;
   using ReadPixels = void (*)(int, int, int, int, unsigned, unsigned, void*);
+  using BindFramebuffer = void (*)(unsigned, unsigned);
+  using GetIntegerv = void (*)(unsigned, int*);
+  static constexpr unsigned kReadFramebuffer = 0x8CA8;
+  static constexpr unsigned kReadBinding = 0x8CAA;
   static constexpr unsigned kRgba = 0x1908;
   static constexpr unsigned kUnsignedByte = 0x1401;
   static constexpr long kEvery = 10;
   rr3::platform::Window& window_;
   std::filesystem::path folder_;
   ReadPixels read_ = nullptr;
+  BindFramebuffer bind_ = nullptr;
+  GetIntegerv get_ = nullptr;
   Clock::time_point start_ = Clock::now();
   long next_ = 0;
 };
@@ -440,6 +453,7 @@ void play(const std::filesystem::path& folder, bool trace) {
     end(false);
   }
   if (windowOptions.fullscreen) window->setFullscreen(true);
+  session.screen(window->width(), window->height());
   session.graphics([&window](const std::string& name) { return window->glFunction(name); });
   session.screen(window->width(), window->height());
   session.asker([&window](const std::string& title, const std::string& text,
@@ -460,8 +474,14 @@ void play(const std::filesystem::path& folder, bool trace) {
     }
   };
   step("onViewCreatedJNI");
-  step("onViewChangedJNI", {static_cast<std::uint64_t>(window->width()),
-                            static_cast<std::uint64_t>(window->height()), kLandscape, kRotation90});
+  auto [gameW, gameH] = session.gameSize();
+  step("onViewChangedJNI", {static_cast<std::uint64_t>(gameW), static_cast<std::uint64_t>(gameH), kLandscape, kRotation90});
+  // window pixels to the game's (the render scale)
+  auto toGame = [&session, &window](float x, float y) {
+    auto [w, h] = session.gameSize();
+    return std::pair{x * static_cast<float>(w) / static_cast<float>(std::max(1, window->width())),
+                     y * static_cast<float>(h) / static_cast<float>(std::max(1, window->height()))};
+  };
   step("onWindowFocusChangedJNI", {1});
   std::cout << "playing\n";
   Shots shots(*window);
@@ -484,19 +504,18 @@ void play(const std::filesystem::path& folder, bool trace) {
           session.uploadSave();  // the game saved as it paused
           end(true);
         case Kind::Press:
-          step("onTouchBeginJNI", {0}, {event.x, event.y});
+          step("onTouchBeginJNI", {0}, {toGame(event.x, event.y).first, toGame(event.x, event.y).second});
           break;
         case Kind::Move:
-          step("onTouchMoveJNI", {0}, {event.x, event.y});
+          step("onTouchMoveJNI", {0}, {toGame(event.x, event.y).first, toGame(event.x, event.y).second});
           break;
         case Kind::Release:
-          step("onTouchEndJNI", {0, 1}, {event.x, event.y});
+          step("onTouchEndJNI", {0, 1}, {toGame(event.x, event.y).first, toGame(event.x, event.y).second});
           break;
         case Kind::Resize:
           session.screen(event.width, event.height);
-          step("onViewChangedJNI",
-               {static_cast<std::uint64_t>(event.width), static_cast<std::uint64_t>(event.height),
-                kLandscape, kRotation90});
+          step("onViewChangedJNI", {static_cast<std::uint64_t>(session.gameSize().first),
+                                    static_cast<std::uint64_t>(session.gameSize().second), kLandscape, kRotation90});
           break;
         case Kind::Key:
           if (event.key == rr3::platform::Key::F11) {
@@ -526,9 +545,9 @@ void play(const std::filesystem::path& folder, bool trace) {
     }
     for (auto [phase, x, y] : taps.due()) {
       if (phase == 0) {
-        step("onTouchBeginJNI", {0}, {x, y});
+        step("onTouchBeginJNI", {0}, {toGame(x, y).first, toGame(x, y).second});
       } else {
-        step("onTouchEndJNI", {0, 1}, {x, y});
+        step("onTouchEndJNI", {0, 1}, {toGame(x, y).first, toGame(x, y).second});
       }
     }
     using Clock = std::chrono::steady_clock;
@@ -539,6 +558,7 @@ void play(const std::filesystem::path& folder, bool trace) {
     t = Clock::now();
     step("onViewRenderJNI", {kLandscape, kRotation90});
     rate.part(1, seconds(t));
+    session.present();
     shots.frame();
     t = Clock::now();
     window->swap();

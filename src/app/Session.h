@@ -16,6 +16,7 @@
 #include "engine/jni/Java.h"
 #include "engine/jni/Jni.h"
 #include "engine/runtime/AndroidPaths.h"
+#include "engine/runtime/gles/Frames.h"
 #include "engine/runtime/Runtime.h"
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "bridge/ServerBridge.h"
@@ -58,8 +59,11 @@ class Session {
   std::uint64_t javaString(const std::string& text);
   // the UI thread's work, between two frames: at most the frame budget
   std::size_t frameQueue();
-  // the view's size, for what Java tells of the screen
+  // the window's size: the game's size follows (scaled by the render scale)
   void screen(int width, int height);
+  std::pair<int, int> gameSize() const;
+  // the game's picture to the window, before each swap
+  void present();
   // how the game's dialogs are shown to the player
   void asker(engine::jni::Vm::Ask ask);
 
@@ -81,6 +85,9 @@ class Session {
   std::unique_ptr<engine::jni::Jni> jni_;
   std::unique_ptr<engine::StartGame> start_;
   std::function<void*(const std::string&)> procAddress_;
+  std::shared_ptr<engine::gles::Frames> frames_;
+  int screenWidth_ = 0;
+  int screenHeight_ = 0;
   std::shared_ptr<offline::OfflineServer> offline_;
   std::optional<bridge::ServerSettings> server_;
   std::shared_ptr<bridge::TokenSource> tokens_;

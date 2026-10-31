@@ -13,6 +13,7 @@ namespace rr3::engine::gles {
 // The host's function of this name, from the current OpenGL ES context; null when there is none.
 using ProcAddress = std::function<void*(const std::string& name)>;
 
-void install(Runtime& runtime, const ProcAddress& host);
+// msaa: offer GL_EXT_multisampled_render_to_texture, emulated on ES 3 core (Frames.h)
+void install(Runtime& runtime, const ProcAddress& host, bool msaa = true);
 
 }  // namespace rr3::engine::gles
