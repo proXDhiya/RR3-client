@@ -210,6 +210,22 @@ bool Session::start() {
   // without a server)
   {
     gamefiles::Schedule schedule;
+    // an offline career: the launcher's Events page plans its rounds and series (events.json)
+    if (!server_) {
+      if (std::ifstream in(profile_ / "events.json"); in) {
+        auto planned = nlohmann::json::parse(in, nullptr, false);
+        if (planned.is_object()) {
+          for (const auto& [id, c] : planned.value("rounds", nlohmann::json::object()).items()) {
+            auto start = static_cast<std::int64_t>(c.value("start", 0.0));
+            schedule.rounds[id] = {start, start + static_cast<std::int64_t>(c.value("days", 0.0) * 86400)};
+          }
+          for (const auto& [stream, c] : planned.value("lts", nlohmann::json::object()).items()) {
+            auto start = static_cast<std::int64_t>(c.value("start", 0.0));
+            schedule.series[static_cast<std::uint32_t>(std::stoul(stream))] = {start, start + static_cast<std::int64_t>(c.value("days", 0.0) * 86400)};
+          }
+        }
+      }
+    }
     if (server_) {
       platform::HttpRequest request;
       request.url = server_->url + "/" + server_->apkVersion + "/events/schedule";

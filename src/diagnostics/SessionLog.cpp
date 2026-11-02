@@ -102,10 +102,18 @@ void SessionLog::line(const std::string& text) {
   bool warning = clean.starts_with("[game 5 ");
   bool keep = level_ == "ERROR" ? error : level_ == "WARNING" ? (error || warning || !clean.starts_with("[game ")) : true;
   if (keep) console_ << clean << '\n';
+  if (warning) ++warningCount_;
   if (error) {
+    ++errorCount_;
+    lastError_ = clean;
     errors_ << clean << '\n';
     errors_.flush();
   }
+}
+
+std::string SessionLog::lastError() const {
+  std::lock_guard guard(const_cast<std::mutex&>(lock_));  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+  return lastError_;
 }
 
 void SessionLog::flush() {

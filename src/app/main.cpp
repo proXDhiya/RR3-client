@@ -31,6 +31,7 @@
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "platform/Memory.h"
 #include "diagnostics/SessionLog.h"
+#include "diagnostics/Telemetry.h"
 #include "platform/Platform.h"
 #include "platform/Window.h"
 
@@ -72,9 +73,13 @@ int loadGame(const std::filesystem::path& folder) {
   return loaded.errors.empty() ? 0 : 1;
 }
 
+// the running session's records (set while playing), closed with the outcome at the end
+rr3::diagnostics::Telemetry* telemetry = nullptr;
+
 // The game's own threads still run when it stops: end the process at once, as Android ends a
 // stopped app, rather than tear the runtime down under them.
 [[noreturn]] void end(bool ok) {
+  if (telemetry != nullptr) telemetry->finish(ok ? 0 : 1);
   std::cout.flush();
   std::cerr.flush();
   std::_Exit(ok ? 0 : 1);
@@ -170,6 +175,13 @@ class FrameRate {
  public:
   explicit FrameRate(rr3::diagnostics::SessionLog* log = nullptr, rr3::platform::Window* title = nullptr)
       : log_(log), title_(title) {}
+  // true once a second (for what is refreshed less often than every frame)
+  bool second() {
+    auto now = Clock::now();
+    if (std::chrono::duration<double>(now - lastSecond_).count() < 1.0) return false;
+    lastSecond_ = now;
+    return true;
+  }
   // the time of one part of the frame (0 queue, 1 render, 2 swap), in seconds
   void part(int which, double seconds) { parts_.at(static_cast<std::size_t>(which)) += seconds; }
   void frame() {
@@ -203,6 +215,7 @@ class FrameRate {
   rr3::diagnostics::SessionLog* log_;
   rr3::platform::Window* title_;
   Clock::time_point titleSince_ = Clock::now();
+  Clock::time_point lastSecond_ = Clock::now();
   int titleFrames_ = 0;
 };
 
@@ -439,8 +452,13 @@ struct WindowOptions {
 };
 WindowOptions windowOptions;
 
+std::vector<std::string> playArguments;
+
 void play(const std::filesystem::path& folder, bool trace) {
   auto log = sessionLog();
+  rr3::diagnostics::Telemetry records(log->folder(), rr3::platform::current()->folders().logs.parent_path() / "live.json",
+                                      playArguments, rr3::platform::current()->aid("RR3_PROFILE"));
+  telemetry = &records;
   rr3::app::Session session(folder, trace);
   std::string why;
   if (!session.ready(why)) {
@@ -552,17 +570,21 @@ void play(const std::filesystem::path& folder, bool trace) {
     }
     using Clock = std::chrono::steady_clock;
     auto seconds = [](Clock::time_point from) { return std::chrono::duration<double>(Clock::now() - from).count(); };
-    auto t = Clock::now();
+    auto frameStart = Clock::now();
+    auto t = frameStart;
     session.frameQueue();
     rate.part(0, seconds(t));
     t = Clock::now();
     step("onViewRenderJNI", {kLandscape, kRotation90});
+    auto gameMs = seconds(t) * 1000.0;
     rate.part(1, seconds(t));
     session.present();
     shots.frame();
     t = Clock::now();
     window->swap();
     rate.part(2, seconds(t));
+    records.frame(seconds(frameStart) * 1000.0, gameMs, seconds(t) * 1000.0);
+    if (rate.second()) records.counts(log->warnings(), log->errors(), log->lastError());
     pacing.frame();
     rate.frame();
   }
@@ -574,6 +596,7 @@ void play(const std::filesystem::path& folder, bool trace) {
 int main(int argc, char** argv) {
   std::span<char*> all(argv, static_cast<std::size_t>(argc));
   std::vector<std::string_view> args(all.begin(), all.end());
+  for (std::size_t i = 1; i < args.size(); ++i) playArguments.emplace_back(args[i]);
   bool trace = std::erase(args, std::string_view("--trace")) > 0;
 #ifdef RR3_WINDOW
   windowOptions.fullscreen = std::erase(args, std::string_view("--fullscreen")) > 0;

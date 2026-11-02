@@ -34,6 +34,9 @@ class SessionLog {
   void capture();
   void metrics(int fps, int queueMs, int renderMs, int swapMs);
   const std::filesystem::path& folder() const { return folder_; }
+  int warnings() const { return warningCount_; }
+  int errors() const { return errorCount_; }
+  std::string lastError() const;
 
   void line(const std::string& text);  // one output line (masked, then to the files)
   void flush();
@@ -41,6 +44,9 @@ class SessionLog {
  private:
   std::filesystem::path folder_;
   std::string level_;
+  int warningCount_ = 0;
+  int errorCount_ = 0;
+  std::string lastError_;
   std::mutex lock_;
   std::ofstream console_;
   std::ofstream errors_;

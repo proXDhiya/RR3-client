@@ -19,6 +19,9 @@ struct Window {
 };
 
 struct RoundDates {
+  std::string season;  // the championship it belongs to, and its year
+  std::string year;
+  int number = 0;      // its place in the championship, from 1
   std::string id;
   std::int64_t start;
   double days;

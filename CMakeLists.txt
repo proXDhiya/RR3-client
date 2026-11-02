@@ -101,7 +101,8 @@ set(RR3_WARNINGS -Wall -Wextra -Wpedantic -Werror)
 add_library(rr3-platform STATIC
   src/platform/linux/LinuxPlatform.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxFiles.cpp
   src/platform/linux/LinuxNetwork.cpp
-  src/platform/linux/BeastHttp.cpp)
+  src/platform/linux/BeastHttp.cpp
+  src/platform/linux/LinuxProcess.cpp)
 target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
 target_link_libraries(rr3-platform PRIVATE Boost::boost OpenSSL::SSL OpenSSL::Crypto)
 target_include_directories(rr3-platform PUBLIC src)
@@ -193,9 +194,10 @@ target_include_directories(rr3-saves PUBLIC src)
 target_link_libraries(rr3-saves PUBLIC rr3-platform ZLIB::ZLIB PRIVATE nlohmann_json::nlohmann_json)
 
 # diagnostics: a session folder for every game start
-add_library(rr3-diagnostics STATIC src/diagnostics/SessionLog.cpp)
+add_library(rr3-diagnostics STATIC src/diagnostics/SessionLog.cpp src/diagnostics/Telemetry.cpp)
 target_compile_options(rr3-diagnostics PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-diagnostics PUBLIC src)
+target_link_libraries(rr3-diagnostics PUBLIC rr3-platform PRIVATE nlohmann_json::nlohmann_json)
 
 # bridge: the game's online calls to the chosen RR3-server
 add_library(rr3-bridge STATIC src/bridge/ServerBridge.cpp src/bridge/TokenSource.cpp)
@@ -210,19 +212,70 @@ target_compile_options(rr3-launcher-core PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-launcher-core PUBLIC src)
 target_link_libraries(rr3-launcher-core PUBLIC rr3-platform PRIVATE nlohmann_json::nlohmann_json)
 
-find_package(Qt6 6.4 COMPONENTS Quick QuickControls2 OPTIONAL_COMPONENTS)
-if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND)
+find_package(Qt6 6.4 COMPONENTS Quick QuickControls2 Widgets Network OPTIONAL_COMPONENTS)
+if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND AND Qt6Widgets_FOUND AND Qt6Network_FOUND)
   qt_standard_project_setup()
-  foreach(page Main PlayPage ProfilesPage SettingsPage LogsPage)
+  set_source_files_properties(src/launcher/ui/qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+  foreach(page Btn Card CardHead CareersPage Chip EventsPage Field FileViewerDialog FocusRing HelpPage HomePage Icon IconBtn Kpi LineChart LogsPage Main ModalDialog NavItem PageHeader PerformancePage ScrollBarH ScrollBarV Section Segmented SelectBox ServerPage SettingRow SettingsPage SliderBar TextViewer Theme Toggle ToolTipBubble WheelScroll)
     set_source_files_properties(src/launcher/ui/qml/${page}.qml PROPERTIES QT_RESOURCE_ALIAS ${page}.qml)
   endforeach()
   qt_add_executable(rr3-launcher src/launcher/ui/main.cpp src/launcher/ui/Backend.cpp)
   qt_add_qml_module(rr3-launcher URI Rr3Launcher VERSION 1.0
-    QML_FILES src/launcher/ui/qml/Main.qml src/launcher/ui/qml/PlayPage.qml src/launcher/ui/qml/ProfilesPage.qml
-              src/launcher/ui/qml/SettingsPage.qml src/launcher/ui/qml/LogsPage.qml
+    QML_FILES
+    src/launcher/ui/qml/Btn.qml
+    src/launcher/ui/qml/Card.qml
+    src/launcher/ui/qml/CardHead.qml
+    src/launcher/ui/qml/CareersPage.qml
+    src/launcher/ui/qml/Chip.qml
+    src/launcher/ui/qml/EventsPage.qml
+    src/launcher/ui/qml/Field.qml
+    src/launcher/ui/qml/FileViewerDialog.qml
+    src/launcher/ui/qml/FocusRing.qml
+    src/launcher/ui/qml/HelpPage.qml
+    src/launcher/ui/qml/HomePage.qml
+    src/launcher/ui/qml/Icon.qml
+    src/launcher/ui/qml/IconBtn.qml
+    src/launcher/ui/qml/Kpi.qml
+    src/launcher/ui/qml/LineChart.qml
+    src/launcher/ui/qml/LogsPage.qml
+    src/launcher/ui/qml/Main.qml
+    src/launcher/ui/qml/ModalDialog.qml
+    src/launcher/ui/qml/NavItem.qml
+    src/launcher/ui/qml/PageHeader.qml
+    src/launcher/ui/qml/PerformancePage.qml
+    src/launcher/ui/qml/ScrollBarH.qml
+    src/launcher/ui/qml/ScrollBarV.qml
+    src/launcher/ui/qml/Section.qml
+    src/launcher/ui/qml/Segmented.qml
+    src/launcher/ui/qml/SelectBox.qml
+    src/launcher/ui/qml/ServerPage.qml
+    src/launcher/ui/qml/SettingRow.qml
+    src/launcher/ui/qml/SettingsPage.qml
+    src/launcher/ui/qml/SliderBar.qml
+    src/launcher/ui/qml/TextViewer.qml
+    src/launcher/ui/qml/Theme.qml
+    src/launcher/ui/qml/Toggle.qml
+    src/launcher/ui/qml/ToolTipBubble.qml
+    src/launcher/ui/qml/WheelScroll.qml
+    RESOURCES
+    src/launcher/ui/docs/01-getting-started.md
+    src/launcher/ui/docs/02-installing.md
+    src/launcher/ui/docs/03-game-data.md
+    src/launcher/ui/docs/04-playing.md
+    src/launcher/ui/docs/05-careers.md
+    src/launcher/ui/docs/06-backups.md
+    src/launcher/ui/docs/07-export-import.md
+    src/launcher/ui/docs/08-settings.md
+    src/launcher/ui/docs/09-events.md
+    src/launcher/ui/docs/10-server.md
+    src/launcher/ui/docs/11-performance.md
+    src/launcher/ui/docs/12-logs.md
+    src/launcher/ui/docs/13-troubleshooting.md
+    src/launcher/ui/docs/14-files-and-commands.md
     RESOURCE_PREFIX /)
   target_compile_options(rr3-launcher PRIVATE ${RR3_WARNINGS})
-  target_link_libraries(rr3-launcher PRIVATE rr3-launcher-core rr3-gamefiles rr3-platform Qt6::Quick Qt6::QuickControls2)
+  target_link_libraries(rr3-launcher PRIVATE rr3-launcher-core rr3-gamefiles rr3-saves rr3-platform Qt6::Quick Qt6::QuickControls2
+    Qt6::Widgets Qt6::Network nlohmann_json::nlohmann_json)
 else()
   message(WARNING "Qt 6 Quick missing: the client is built without its launcher (see the README)")
 endif()
@@ -300,6 +353,7 @@ set(CPACK_DEBIAN_PACKAGE_SECTION games)
 set(CPACK_DEBIAN_PACKAGE_DEPENDS
   "libc6, libstdc++6, zlib1g, libssl3 | libssl3t64, libegl1, libgles2, libqt6quick6, libqt6quickcontrols2-6, \
 qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-dialogs, \
-qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, qml6-module-qtcore")
+qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, qml6-module-qtcore, \\
+qml6-module-qtquick-shapes")
 include(CPack)
 add_test(NAME package-holds-no-game-file COMMAND sh ${CMAKE_SOURCE_DIR}/packaging/check-package.sh ${CMAKE_BINARY_DIR})

@@ -1,12 +1,14 @@
-// What the launcher's screens show and do: profiles and their sign-in, the server's versions, the
-// settings, the last sessions' logs, and Play. Network calls run on a worker thread; their answers come
-// back on the screens' thread.
+// What the launcher's pages read and call (the same names the pages have always used): the state
+// (settings, game data, the profile in use, its logo and font from the player's own game), the careers
+// (here: profiles, one account on one server each, with the server's restore points as their backups),
+// the sessions and their logs, the live and system figures, the help topics, and Play and Stop.
 #pragma once
 
 #include <QObject>
-#include <QString>
-#include <QStringList>
+#include <QProcess>
+#include <QQuickTextDocument>
 #include <QTimer>
+#include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
 #include <atomic>
@@ -19,86 +21,131 @@ namespace rr3::launcher {
 
 class Backend final : public QObject {
   Q_OBJECT
-  Q_PROPERTY(QVariantList profiles READ profiles NOTIFY profilesChanged)
-  Q_PROPERTY(QString current READ current NOTIFY currentChanged)
-  Q_PROPERTY(QString status READ status NOTIFY statusChanged)
-  Q_PROPERTY(QString signInCode READ signInCode NOTIFY signInChanged)
-  Q_PROPERTY(QString signInUrl READ signInUrl NOTIFY signInChanged)
-  Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-  Q_PROPERTY(QString gameVersion READ gameVersion NOTIFY settingsChanged)
-  Q_PROPERTY(QString gameProblem READ gameProblem NOTIFY settingsChanged)
-  Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
-  Q_PROPERTY(QVariantList sessions READ sessions NOTIFY sessionsChanged)
-  Q_PROPERTY(QStringList serverVersions READ serverVersions NOTIFY serverChanged)
-  Q_PROPERTY(int compatibility READ compatibility NOTIFY serverChanged)  // 0 unknown, 1 yes, 2 no, 3 offline
+  Q_PROPERTY(QVariant state READ state NOTIFY stateChanged)
+  Q_PROPERTY(QVariant careers READ careers NOTIFY careersChanged)
+  Q_PROPERTY(QVariant sessions READ sessions NOTIFY sessionsChanged)
+  Q_PROPERTY(QVariant live READ live NOTIFY liveChanged)
+  Q_PROPERTY(QVariant system READ system NOTIFY systemChanged)
+  Q_PROPERTY(QString busy READ busy NOTIFY busyChanged)
 
  public:
-  Backend(ProfileStore& store, Accounts accounts, QString clientPath, QString logsFolder, QObject* parent = nullptr);
-  ~Backend() override { *alive_ = false; }
+  struct Places {
+    QString clientPath;    // rr3-client
+    QString dataFolder;    // profiles live under <data>/profiles
+    QString logsFolder;    // sessions under <logs>/sessions
+    QString liveFile;      // the running game's live.json
+    QString docsPrefix;    // the help topics (resource folder)
+    QString settingsFile;  // launcher.json
+  };
+  explicit Backend(Places places, QObject* parent = nullptr);
+  ~Backend() override;
   Backend(const Backend&) = delete;
   Backend& operator=(const Backend&) = delete;
 
-  QVariantList profiles() const;
-  QString current() const { return current_; }
-  QString status() const { return status_; }
-  QString signInCode() const { return signInCode_; }
-  QString signInUrl() const { return signInUrl_; }
-  bool busy() const { return busy_; }
-  QString gameVersion() const { return gameVersion_; }
-  QString gameProblem() const { return gameProblem_; }
-  QVariantMap settings() const;
-  QVariantList sessions() const;
-  QStringList serverVersions() const { return serverVersions_; }
-  int compatibility() const { return compatibility_; }
+  QVariant state() const { return state_; }
+  QVariant careers() const { return careers_; }
+  QVariant sessions() const { return sessions_; }
+  QVariant live() const { return live_; }
+  QVariant system() const { return system_; }
+  QString busy() const { return busy_; }
 
-  Q_INVOKABLE void addProfile(const QString& name, const QString& server);
-  Q_INVOKABLE void removeProfile(const QString& name);
-  Q_INVOKABLE void choose(const QString& name);
-  Q_INVOKABLE void signIn(const QString& name);
-  Q_INVOKABLE void cancelSignIn();
-  Q_INVOKABLE void signOut(const QString& name);
-  Q_INVOKABLE void checkServer();
+  // ---- the game
+  Q_INVOKABLE void refresh();
   Q_INVOKABLE void play();
-  Q_INVOKABLE void setSetting(const QString& key, const QVariant& value);
-  Q_INVOKABLE QString readLog(const QString& session, const QString& file) const;
-  Q_INVOKABLE void refreshSessions() { emit sessionsChanged(); }
+  Q_INVOKABLE void stop();
+  Q_INVOKABLE bool saveSettings(const QVariant& data);
+  Q_INVOKABLE void importGameData(const QString& how);
+  // ---- careers (profiles)
+  Q_INVOKABLE void newCareer(const QString& name, const QString& notes);
+  Q_INVOKABLE void newServerCareer(const QString& name, const QString& server);
+  Q_INVOKABLE void signIn(const QString& id);
+  Q_INVOKABLE void cancelSignIn();
+  Q_INVOKABLE void signOut(const QString& id);
+  Q_INVOKABLE void useCareer(const QString& id);
+  Q_INVOKABLE void useAndPlay(const QString& id);
+  Q_INVOKABLE void renameCareer(const QString& id, const QString& name, const QString& notes);
+  Q_INVOKABLE void setDriverName(const QString& id, const QString& name);
+  Q_INVOKABLE void chooseDriverPicture(const QString& id);
+  Q_INVOKABLE void removeDriverPicture(const QString& id);
+  Q_INVOKABLE void duplicateCareer(const QString& id);
+  Q_INVOKABLE void deleteCareer(const QString& id);
+  Q_INVOKABLE QVariant careerBackups(const QString& id);
+  Q_INVOKABLE void backupCareer(const QString& id, const QString& note);
+  Q_INVOKABLE void restoreBackup(const QString& id, const QString& backup);
+  Q_INVOKABLE void deleteBackup(const QString& id, const QString& backup);
+  Q_INVOKABLE void exportCareer(const QString& id);
+  Q_INVOKABLE void importCareer();
+  Q_INVOKABLE QVariant careerFiles(const QString& id);
+  Q_INVOKABLE QVariant careerFile(const QString& id, const QString& path);
+  Q_INVOKABLE void openCareerFolder(const QString& id);
+  // ---- sessions
+  Q_INVOKABLE QVariant sessionLog(const QString& id, const QString& kind);
+  Q_INVOKABLE QVariant sessionMetrics(const QString& id);
+  Q_INVOKABLE void deleteSession(const QString& id);
+  Q_INVOKABLE void pruneSessions(int keep);
+  Q_INVOKABLE void exportSession(const QString& id);
+  Q_INVOKABLE void exportMetrics(const QString& id);
+  Q_INVOKABLE void openFolder(const QString& what, const QString& id = {});
+  // ---- events and the server
+  Q_INVOKABLE QVariant eventsList();
+  Q_INVOKABLE bool scheduleRound(const QString& round, double startMs, double days);
+  Q_INVOKABLE bool scheduleSeries(const QString& stream, double startMs, double days);
+  Q_INVOKABLE void resetRound(const QString& round);
+  Q_INVOKABLE bool saveServer(const QVariant& data);
+  Q_INVOKABLE QVariant serverPreview(const QVariant& data);
+  Q_INVOKABLE QVariant giftsInfo();
+  Q_INVOKABLE bool giveGift(const QString& player, int gold, int rdollars, int mdollars, const QString& message);
+  // ---- help and text
+  Q_INVOKABLE QVariant docTopics();
+  Q_INVOKABLE QVariant docTopic(const QString& id, const QVariant& colors, const QString& term);
+  Q_INVOKABLE QVariant docSearch(const QString& query);
+  // the colouring of a text item of a page (its TextEdit)
+  Q_INVOKABLE void highlight(QObject* textEdit, const QString& mode, const QVariant& colors, const QString& term);
+  Q_INVOKABLE void copyText(const QString& text);
 
  signals:
-  void profilesChanged();
-  void currentChanged();
-  void statusChanged();
-  void signInChanged();
-  void busyChanged();
-  void settingsChanged();
+  void stateChanged();
+  void careersChanged();
   void sessionsChanged();
-  void serverChanged();
+  void liveChanged();
+  void systemChanged();
+  void busyChanged();
+  void notify(const QString& kind, const QString& text);
+  void gameExited(int code, const QVariant& info);
+  void selectCareer(const QString& id);
 
  private:
-  ProfileStore& store_;
+  Places places_;
+  ProfileStore store_;
   Accounts accounts_;
-  QString clientPath_;
-  QString logsFolder_;
-  QString current_;
-  QString status_;
-  QString signInCode_;
-  QString signInUrl_;
-  QString signInProfile_;
-  QString gameVersion_;
-  QString gameProblem_;
-  QStringList serverVersions_;
-  int compatibility_ = 0;
-  bool busy_ = false;
-  std::string deviceCode_;
+  QVariant state_, careers_, sessions_, live_, system_;
+  QString busy_;
+  QProcess* game_ = nullptr;
+  QTimer tick_;
+  QTimer systemTick_;
   QTimer poll_;
+  double lastBusy_ = 0, lastTotal_ = 0;
+  qint64 liveStamp_ = 0;
+  QString signInProfile_;
+  std::string deviceCode_;
+  QString signInCode_, signInUrl_;
+  QString iconFile_;
   std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
 
-  void say(const QString& text);
-  void setBusy(bool on);
-  void readGame();
-  Profile profile(const QString& name) const;
+  bool running() const;
+  QVariantMap settingsMap() const;
+  void refreshState();
+  void refreshCareers();
+  void refreshSessions();
+  void onTick();
+  void onSystemTick();
+  void pollSignIn();
+  void setBusy(const QString& text);
+  void launch();
+  QString profileFolder(const QString& id) const;
+  QString iconFromApk();
   template <typename Work, typename Done>
   void inBackground(Work work, Done done);
-  void pollOnce();
 };
 
 }  // namespace rr3::launcher

@@ -98,8 +98,12 @@ std::vector<Round> rounds(const Bytes& b) {
     if (!list || get<std::uint32_t>(b, *list) == 0) continue;
     auto first = *list + 4 + get<std::uint32_t>(b, *list + 4);
     if (!isTable(b, first)) continue;
+    int number = 0;
     for (const auto& r : season.tables(6)) {
       Round round;
+      round.dates.season = season.string(0);
+      round.dates.year = season.string(4);
+      round.dates.number = ++number;
       round.startAt = r.offset(4);
       round.daysAt = r.offset(5);
       round.expiryAt = r.offset(9);
