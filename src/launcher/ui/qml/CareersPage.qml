@@ -68,7 +68,7 @@ Item {
         Btn { text: "New career"; icon: "plus"; kind: "primary"; available: !page.locked; tip: page.lockReason
               onClicked: { dlg.mode = "new"; dlg.title = "Start a new career"
                            dlg.message = "Real Racing 3 from zero. Your current career is saved first and stays in the list."
-                           dlg.withName = true; dlg.withNotes = true; dlg.name = "New Career"; dlg.notes = ""
+                           dlg.withName = true; dlg.withNotes = true; dlg.withServer = true; dlg.name = "New Career"; dlg.notes = ""; dlg.server = ""
                            dlg.confirmText = "Create and use"; dlg.confirmKind = "primary"; dlg.open() } }
     }
 
@@ -144,6 +144,22 @@ Item {
                 Text { visible: !page.editing; width: parent.width; wrapMode: Text.WordWrap
                        text: det.c && det.c.notes ? det.c.notes : "No notes."; color: det.c && det.c.notes ? Theme.text : Theme.dim
                        font.family: Theme.body; font.pixelSize: 14 }
+                Rectangle {                         // the sign-in waiting for the player's browser
+                    readonly property string code: ((backend.state || {}).signInCode) || ""
+                    visible: code !== ""
+                    width: parent.width; height: 74; radius: Theme.radius
+                    color: Theme.accentSoft; border.color: Theme.accent
+                    Column {
+                        x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                        Text { text: "Confirm the sign-in in your browser with this code:"; color: Theme.text; font.family: Theme.body; font.pixelSize: 13 }
+                        Text { text: parent.parent.code; color: Theme.accentText; font.family: Theme.mono; font.pixelSize: 22; font.weight: Font.Bold; font.letterSpacing: 3 }
+                    }
+                    Row {
+                        anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                        Btn { text: "Open the page"; icon: "server"; small: true; onClicked: Qt.openUrlExternally((backend.state || {}).signInUrl) }
+                        Btn { text: "Cancel"; small: true; kind: "ghost"; onClicked: backend.cancelSignIn() }
+                    }
+                }
                 Flow {
                     width: parent.width; spacing: 10
                     Repeater {
@@ -172,6 +188,10 @@ Item {
                           tip: page.lockReason; onClicked: backend.useAndPlay(det.c.id) }
                     Btn { visible: !!det.c && det.c.active && !page.running; text: "Play"; icon: "play"; kind: "primary"; available: backend.busy === ""
                           onClicked: backend.play() }
+                    Btn { visible: !!det.c && !!det.c.server; text: det.c && det.c.signedIn ? "Sign out" : "Sign in"; icon: "server"
+                          kind: det.c && det.c.signedIn ? "ghost" : "primary"; available: backend.busy === ""
+                          tip: det.c ? det.c.server : ""
+                          onClicked: det.c.signedIn ? backend.signOut(det.c.id) : backend.signIn(det.c.id) }
                     Btn { text: "Duplicate"; icon: "copy"; kind: "ghost"; available: !page.locked; tip: page.lockReason || "A separate copy you can play without touching this one"
                           onClicked: backend.duplicateCareer(det.c.id) }
                     Btn { text: "Export"; icon: "download"; kind: "ghost"; available: backend.busy === ""; tip: "Save as a .zip you can import later or on another PC"
@@ -438,7 +458,8 @@ Item {
         id: dlg
         property string mode
         onConfirmed: {
-            if (mode === "new") backend.newCareer(name, notes)
+            if (mode === "new" && server.trim() !== "") backend.newServerCareer(name, server)
+            else if (mode === "new") backend.newCareer(name, notes)
             else if (mode === "backup" && page.sel) backend.backupCareer(page.sel.id, notes)
             else if (mode === "restore" && page.sel && page.pendingBackup) backend.restoreBackup(page.sel.id, page.pendingBackup.id)
             else if (mode === "deleteBackup" && page.sel && page.pendingBackup) backend.deleteBackup(page.sel.id, page.pendingBackup.id)

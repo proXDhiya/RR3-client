@@ -13,8 +13,10 @@ Item {
     property string altText                        // optional third button (between Cancel and the main one)
     property bool withName: false
     property bool withNotes: false
+    property bool withServer: false                // a career's server (empty: it plays offline)
     property alias name: nameField.text
     property alias notes: notesField.text
+    property alias server: serverField.text
     signal confirmed()
     signal alt()
     parent: (typeof C.Overlay !== "undefined" && C.Overlay.overlay) ? C.Overlay.overlay : Window.contentItem                    // above the whole window, title bar and rail included
@@ -45,6 +47,7 @@ Item {
             Text { visible: root.message !== ""; text: root.message; color: Theme.muted; font.family: Theme.body; font.pixelSize: 14
                    width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.25 }
             Field { id: nameField; visible: root.withName; width: parent.width; placeholder: "Name"; onAccepted: root.accept() }
+            Field { id: serverField; visible: root.withServer; width: parent.width; placeholder: "Server address (optional: empty plays offline)" }
             Field { id: notesField; visible: root.withNotes; width: parent.width; multiline: true; placeholder: "Notes (optional)" }
             Item { width: 1; height: 4 }
             Row {
