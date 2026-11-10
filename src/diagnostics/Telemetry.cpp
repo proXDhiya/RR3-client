@@ -8,6 +8,7 @@
 #include <nlohmann/json.hpp>
 #include <numeric>
 
+#include "platform/Platform.h"
 #include "platform/Process.h"
 
 namespace rr3::diagnostics {
@@ -43,7 +44,8 @@ nlohmann::json settings() {
   nlohmann::json out = nlohmann::json::object();
   for (const char* name : {"RR3_FPS", "RR3_QUALITY_PROFILE", "RR3_VOLUME", "RR3_MUTE", "RR3_LOG_LEVEL", "RR3_VSYNC",
                            "RR3_TITLE_FPS", "RR3_UPSCALE", "RR3_MSAA", "RR3_PROFILE"}) {
-    if (const char* value = std::getenv(name)) out[name] = value;  // NOLINT(concurrency-mt-unsafe)
+    auto value = platform::current()->aid(name);
+    if (!value.empty()) out[name] = value;
   }
   return out;
 }

@@ -25,7 +25,7 @@ class Backend final : public QObject {
   Q_PROPERTY(QVariant careers READ careers NOTIFY careersChanged)
   Q_PROPERTY(QVariant sessions READ sessions NOTIFY sessionsChanged)
   Q_PROPERTY(QVariant live READ live NOTIFY liveChanged)
-  Q_PROPERTY(QVariant system READ system NOTIFY systemChanged)
+  Q_PROPERTY(QVariant system READ systemFigures NOTIFY systemChanged)
   Q_PROPERTY(QString busy READ busy NOTIFY busyChanged)
 
  public:
@@ -46,7 +46,7 @@ class Backend final : public QObject {
   QVariant careers() const { return careers_; }
   QVariant sessions() const { return sessions_; }
   QVariant live() const { return live_; }
-  QVariant system() const { return system_; }
+  QVariant systemFigures() const { return system_; }
   QString busy() const { return busy_; }
 
   // ---- the game

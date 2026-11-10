@@ -10,7 +10,6 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
-#include <unistd.h>
 
 #include "launcher/ui/Backend.h"
 #include "platform/Platform.h"
@@ -23,7 +22,7 @@ int main(int argc, char** argv) {
   auto shot = QString::fromStdString(rr3::platform::current()->aid("RR3_LAUNCHER_SHOT"));
   bool testing = !shot.isEmpty();
   // one launcher at a time: a second start brings the open window to the front instead
-  auto serverName = QString("rr3-launcher-%1").arg(getuid());
+  auto serverName = QString("rr3-launcher-%1").arg(QString::fromLocal8Bit(qgetenv("USER")));
   QLocalServer single;
   if (!testing) {
     QLocalSocket probe;
