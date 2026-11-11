@@ -6,6 +6,7 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <set>
 
 #include "engine/runtime/libc/Descriptors.h"
 #include "engine/runtime/libc/Families.h"
@@ -167,16 +168,27 @@ Descriptors& installFiles(Runtime& r, platform::Files& files, platform::Memory& 
     auto to = path(c, 1, true);
     answer(c, from && to ? files.rename(*from, *to) : -ENOENT);
   });
-  r.function("opendir", [&files, path](Call& c) {
-    auto host = path(c, 0, false);
-    auto info = host ? files.info(*host) : std::nullopt;
-    if (!info || !info->directory) {
+  // a folder of the game's files lists the profile's overlay and the game data together, without
+  // the game data's player files (they belong to another career)
+  r.function("opendir", [&files, &paths](Call& c) {
+    std::string guest = c.text(0) != nullptr ? c.text(0) : "";
+    auto folders = paths.listedFrom(guest);
+    if (folders.empty()) {
       errno = ENOENT;
       c.returns(std::uint64_t{0});  // opendir answers NULL
       return;
     }
     auto directory = std::make_unique<OpenDirectory>();
-    directory->entries = files.list(*host);
+    std::set<std::string> seen;
+    for (std::size_t i = 0; i < folders.size(); ++i) {
+      for (auto& entry : files.list(folders[i])) {
+        auto shared = paths.folders().gameData.lexically_normal();
+        auto [end, rest] = std::mismatch(shared.begin(), shared.end(), folders[i].begin(), folders[i].end());
+        bool fromGameData = end == shared.end();
+        if (fromGameData && paths.hiddenFromGameData(guest, entry.name)) continue;
+        if (seen.insert(entry.name).second) directory->entries.push_back(std::move(entry));
+      }
+    }
     auto id = reinterpret_cast<std::uint64_t>(directory.get());
     std::lock_guard guard(state().lock);
     state().directories[id] = std::move(directory);

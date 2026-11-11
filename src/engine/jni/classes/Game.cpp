@@ -1,6 +1,7 @@
 // The game's own Java classes: the activity and the helpers its native code asks about the phone.
 // The answers describe an Android 13 phone with the app installed in its usual places, which the
 // engine's Android paths serve from the player's game folder and profile.
+#include <atomic>
 #include <string_view>
 
 #include "engine/jni/classes/Classes.h"
@@ -42,6 +43,13 @@ Method nothing() {
 }
 
 }  // namespace
+
+std::atomic<bool>& exitRequested() {
+  static std::atomic<bool> requested{false};
+  return requested;
+}
+
+bool takeExitRequest() { return exitRequested().exchange(false); }
 
 void installGame(Vm& vm, const Device& device) {
   std::string activity(kActivity);
@@ -167,6 +175,12 @@ void installGame(Vm& vm, const Device& device) {
   for (const char* name : {"<init>", "Initialise", "loadAd", "SetAdLanguageId"}) {
     vm.method("com/firemint/realracing/GoogleNativeAdManager", name, "", nothing());
   }
+  // the game's own Exit: the client closes as when the window is closed
+  vm.method(platform, "exitApp", "", [](Vm& vm, Handle, std::span<const Value>) {
+    vm.log("the game asks to exit");
+    exitRequested() = true;
+    return Value{};
+  });
   // "Update" buttons: there is no store
   vm.method(platform, "RedirectToPlayStore", "", nothing());
   // ARCore: UNSUPPORTED_DEVICE_NOT_CAPABLE, a final answer (the unknown ones make the game ask again)

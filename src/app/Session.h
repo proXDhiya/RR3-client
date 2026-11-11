@@ -73,6 +73,7 @@ class Session {
   static constexpr int kQueueRounds = 50;
 
  private:
+  void keepOldProgress(bool existed);
   std::filesystem::path folder_;
   gamefiles::FolderGame game_;
   std::optional<std::string> version_;

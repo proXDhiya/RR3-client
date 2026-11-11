@@ -26,6 +26,7 @@
 #include "gamefiles/infrastructure/Tweaks.h"
 #include "gamefiles/infrastructure/UnpackResources.h"
 #include "platform/Platform.h"
+#include "saves/domain/SaveSet.h"
 
 namespace rr3::app {
 namespace {
@@ -70,9 +71,11 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   auto chosen = platform::current()->aid("RR3_PROFILE");
   if (chosen.empty() || chosen.find_first_of("/\\.") != std::string::npos) chosen = "test";
   profile_ = platform::current()->folders().data / "profiles" / chosen;
+  bool existed = std::filesystem::exists(profile_);
   std::filesystem::create_directories(profile_);
+  keepOldProgress(existed);
   paths_ = std::make_unique<engine::AndroidPaths>(
-      engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath(), quality()});
+      engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath(), quality(), saves::isProgress});
   // the chosen server (task 5 writes it at sign-in): none, the offline server answers the game
   if (std::ifstream in(profile_ / "server.json"); in) {
     auto saved = nlohmann::json::parse(in, nullptr, false);
@@ -438,6 +441,28 @@ std::string Session::native(const std::string& className, std::uint64_t self, co
     vectors.push_back(std::bit_cast<std::uint32_t>(f));
   }
   return start_->callNative(*native, jni_->env(), self, integers, vectors);
+}
+
+// A career made before careers kept their own progress played the saves of the game data: they are
+// copied into it once, so it goes on where it was. A new career never takes them.
+void Session::keepOldProgress(bool existed) {
+  auto marker = profile_ / "own-progress";
+  std::error_code error;
+  if (std::filesystem::exists(marker, error)) return;
+  if (existed) {
+    auto data = folder_ / "files";
+    for (auto it = std::filesystem::recursive_directory_iterator(data, error);
+         !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error)) {
+      if (!it->is_regular_file()) continue;
+      auto relative = "overlay/" + std::filesystem::relative(it->path(), data).generic_string();
+      auto target = profile_ / relative;
+      if (!saves::isProgress(relative) || std::filesystem::exists(target)) continue;
+      std::filesystem::create_directories(target.parent_path(), error);
+      std::filesystem::copy_file(it->path(), target, error);
+      std::cout << "career: kept " << relative << "\n";
+    }
+  }
+  std::ofstream(marker).flush();
 }
 
 }  // namespace rr3::app

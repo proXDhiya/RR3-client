@@ -99,24 +99,56 @@ std::optional<std::filesystem::path> AndroidPaths::host(std::string_view origina
       return folders_.profile / "internal" / *relative;
     }
   }
-  const std::array<std::string, 3> externals = {
-      prefix("/storage/emulated/0/Android/data/") + "/files",
-      prefix("/sdcard/Android/data/") + "/files", prefix("/mnt/sdcard/Android/data/") + "/files"};
-  for (const auto& external : externals) {
-    if (auto relative = below(guest, external)) {
-      // the overlay serves a file it has; folders always come from the game data
-      auto overlay = folders_.profile / "overlay" / *relative;
-      std::error_code error;
-      if (std::filesystem::is_regular_file(overlay, error)) {
-        return overlay;
-      }
-      if (forWriting) {
-        return overlay;
-      }
-      return folders_.gameData / *relative;
+  if (auto relative = external(guest)) {
+    auto overlay = folders_.profile / "overlay" / *relative;
+    std::error_code error;
+    if (forWriting || std::filesystem::is_regular_file(overlay, error) || isPlayerFile(*relative)) {
+      return overlay;
+    }
+    auto shared = folders_.gameData / *relative;
+    if (std::filesystem::exists(shared, error) || !std::filesystem::exists(overlay, error)) {
+      return shared;
+    }
+    return overlay;  // a folder the game made in its own overlay
+  }
+  return std::nullopt;
+}
+
+std::optional<std::filesystem::path> AndroidPaths::external(std::string_view guest) const {
+  for (const auto& root :
+       {prefix("/storage/emulated/0/Android/data/") + "/files",
+        prefix("/sdcard/Android/data/") + "/files", prefix("/mnt/sdcard/Android/data/") + "/files"}) {
+    if (auto relative = below(guest, root)) {
+      return relative;
     }
   }
   return std::nullopt;
+}
+
+bool AndroidPaths::isPlayerFile(const std::filesystem::path& relative) const {
+  return folders_.isPlayerFile && !relative.empty() &&
+         folders_.isPlayerFile("overlay/" + relative.generic_string());
+}
+
+std::vector<std::filesystem::path> AndroidPaths::listedFrom(std::string_view guest) const {
+  auto relative = external(canonical(guest));
+  if (!relative) {
+    auto one = host(guest, false);
+    return one ? std::vector{*one} : std::vector<std::filesystem::path>{};
+  }
+  std::vector<std::filesystem::path> folders;
+  std::error_code error;
+  for (const auto& folder : {folders_.profile / "overlay" / *relative, folders_.gameData / *relative}) {
+    if (std::filesystem::is_directory(folder, error)) {
+      folders.push_back(folder);
+    }
+  }
+  return folders;
+}
+
+bool AndroidPaths::hiddenFromGameData(std::string_view guestFolder, const std::string& name) const {
+  auto relative = external(canonical(guestFolder));
+  return relative && isPlayerFile(*relative / name);
 }
 
 }  // namespace rr3::engine

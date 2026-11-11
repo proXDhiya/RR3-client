@@ -51,7 +51,7 @@ TEST(Jni, TheTablesPointToTheRuntime) {
   auto memory = platform::memory();
   auto files = platform::files();
   AndroidPaths paths{
-      {std::filesystem::temp_directory_path(), std::filesystem::temp_directory_path(), {}, {}}};
+      {std::filesystem::temp_directory_path(), std::filesystem::temp_directory_path(), {}, {}, {}}};
   auto runtime =
       androidRuntime(*memory, *files, paths, [](int, const std::string&, const std::string&) {});
   Vm vm([](const std::string&) {});

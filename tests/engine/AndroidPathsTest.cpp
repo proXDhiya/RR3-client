@@ -15,7 +15,7 @@ class Paths : public ::testing::Test {
   AndroidPaths paths{{root.path() / "game" / "files",
                       root.path() / "profile",
                       root.path() / "game" / "rr3.apk",
-                      {}}};
+                      {}, {}}};
 };
 
 TEST_F(Paths, TheAppsOwnFolderIsTheProfile) {
@@ -37,6 +37,30 @@ TEST_F(Paths, GameDataIsReadFromTheGameAndWrittenToTheOverlay) {
       << "a file the game wrote is read back from the overlay";
   EXPECT_EQ(paths.host("/sdcard/Android/data/com.ea.games.r3_row/files/x", false),
             root.path() / "game" / "files" / "x");
+}
+
+TEST(NewCareer, StartsFromZeroWhenTheGameDataHoldsAnOldCareer) {
+  test::TempFolder root;
+  auto depot = root.path() / "game" / "files" / ".depot";
+  std::filesystem::create_directories(depot / "CC_Data");
+  for (const char* name : {"player_profile.2.dat.bak", "game.bin"}) std::ofstream(depot / name) << "x";
+  for (const char* name : {"0", "cc_automagic_const.js"}) std::ofstream(depot / "CC_Data" / name) << "x";
+  AndroidPaths paths{{root.path() / "game" / "files", root.path() / "profile", {}, {},
+                      [](const std::string& p) {
+                        return p.ends_with(".2.dat.bak") || p.ends_with("CC_Data/0");
+                      }}};
+  const std::string files = "/storage/emulated/0/Android/data/com.ea.games.r3_row/files";
+  EXPECT_EQ(paths.host(files + "/.depot/player_profile.2.dat.bak", false),
+            root.path() / "profile" / "overlay" / ".depot" / "player_profile.2.dat.bak")
+      << "an old career's save is never read";
+  EXPECT_EQ(paths.host(files + "/.depot/game.bin", false), depot / "game.bin");
+  EXPECT_TRUE(paths.hiddenFromGameData(files + "/.depot/CC_Data", "0"));
+  EXPECT_FALSE(paths.hiddenFromGameData(files + "/.depot/CC_Data", "cc_automagic_const.js"));
+  EXPECT_EQ(paths.listedFrom(files + "/.depot"), std::vector{depot});
+
+  std::filesystem::create_directories(root.path() / "profile" / "overlay" / "made");
+  EXPECT_EQ(paths.host(files + "/made", false), root.path() / "profile" / "overlay" / "made")
+      << "a folder the game made in its overlay";
 }
 
 TEST_F(Paths, TheInstalledApkIsThePlayersApkReadOnly) {
@@ -72,7 +96,7 @@ TEST_F(Paths, AliasesRelativePathsAndDevices) {
 
 TEST_F(Paths, TheQualityProfileReplacesTheGamesHighOne) {
   AndroidPaths chosen{
-      {root.path() / "game" / "files", root.path() / "profile", {}, "AndroidXtraHigh"}};
+      {root.path() / "game" / "files", root.path() / "profile", {}, "AndroidXtraHigh", {}}};
   EXPECT_EQ(
       chosen.host(
           "/storage/emulated/0/Android/data/com.ea.games.r3_row/files/.depot/eds/AndroidHigh.plist",
@@ -86,8 +110,9 @@ TEST_F(Paths, TheQualityProfileReplacesTheGamesHighOne) {
       << "no profile chosen: the game's own";
 }
 
-TEST_F(Paths, OnlyFilesComeFromTheOverlay) {
+TEST_F(Paths, AFolderOfTheGameDataComesFromTheGameData) {
   std::filesystem::create_directories(root.path() / "profile" / "overlay" / "folder");
+  std::filesystem::create_directories(root.path() / "game" / "files" / "folder");
   EXPECT_EQ(paths.host("/storage/emulated/0/Android/data/com.ea.games.r3_row/files/folder", false),
             root.path() / "game" / "files" / "folder");
 }

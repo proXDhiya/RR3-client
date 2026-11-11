@@ -19,6 +19,7 @@
 #include <thread>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <iostream>
 #include <span>
@@ -27,6 +28,7 @@
 
 #include "app/Session.h"
 #include "engine/application/LoadGame.h"
+#include "engine/jni/classes/Classes.h"
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "platform/Memory.h"
@@ -357,7 +359,7 @@ class Control {
   Control() : folder_(rr3::platform::current()->aid("RR3_CONTROL")) {
     if (!folder_.empty()) std::filesystem::create_directories(folder_);
   }
-  void frame(Taps& taps, Shots& shots, Controls& controls) {
+  void frame(Taps& taps, Shots& shots, Controls& controls, const std::function<void(bool)>& back) {
     if (folder_.empty() || ++frames_ % kEveryFrames != 0) return;
     std::error_code error;
     std::vector<std::filesystem::path> files;
@@ -387,6 +389,9 @@ class Control {
             auto found = kNames.find(name);
             if (found != kNames.end()) controls.key(found->second, state == "down");
           }
+        } else if (command == "escape") {  // Android's back, as the Escape key
+          back(true);
+          back(false);
         } else if (command == "shot") {
           std::string name;
           if (words >> name) shots.save(folder_ / (name + ".ppm"));
@@ -491,6 +496,14 @@ void play(const std::filesystem::path& folder, bool trace) {
       end(false);
     }
   };
+  // the window's close and the game's own Exit end the same way: the game pauses (and saves), the
+  // save goes to the server, the client exits with 0
+  auto close = [&step, &session]() -> void {
+    std::cout << "closing\n";
+    step("onPauseJNI");
+    session.uploadSave();
+    end(true);
+  };
   step("onViewCreatedJNI");
   auto [gameW, gameH] = session.gameSize();
   step("onViewChangedJNI", {static_cast<std::uint64_t>(gameW), static_cast<std::uint64_t>(gameH), kLandscape, kRotation90});
@@ -518,9 +531,8 @@ void play(const std::filesystem::path& folder, bool trace) {
       using Kind = rr3::platform::WindowEvent::Kind;
       switch (event.kind) {
         case Kind::Quit:
-          step("onPauseJNI");
-          session.uploadSave();  // the game saved as it paused
-          end(true);
+          close();
+          break;
         case Kind::Press:
           step("onTouchBeginJNI", {0}, {toGame(event.x, event.y).first, toGame(event.x, event.y).second});
           break;
@@ -546,7 +558,7 @@ void play(const std::filesystem::path& folder, bool trace) {
           break;
       }
     }
-    control.frame(taps, shots, controls);
+    control.frame(taps, shots, controls, [&step](bool down) { step(down ? "onKeyPressed" : "onKeyReleased", {kAndroidBack}); });
     if (std::chrono::steady_clock::now() - lastUpload > kUploadEvery) {
       lastUpload = std::chrono::steady_clock::now();
       if (session.uploadSave() == rr3::saves::SaveSync::Upload::Stale) {
@@ -576,6 +588,7 @@ void play(const std::filesystem::path& folder, bool trace) {
     rate.part(0, seconds(t));
     t = Clock::now();
     step("onViewRenderJNI", {kLandscape, kRotation90});
+    if (rr3::engine::jni::takeExitRequest()) close();
     auto gameMs = seconds(t) * 1000.0;
     rate.part(1, seconds(t));
     session.present();

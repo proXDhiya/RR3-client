@@ -23,6 +23,8 @@ struct Device {
 
 // com.firemint.realracing: MainActivity, Platform, Input, LocalNotificationsCenter
 void installGame(Vm& vm, const Device& device);
+// whether the game asked to close (its own Exit: Escape, then Exit the game); asking clears it
+bool takeExitRequest();
 
 // java.util maps, lists, sets, iterators, Date and the boxed numbers
 void installCollections(Vm& vm);

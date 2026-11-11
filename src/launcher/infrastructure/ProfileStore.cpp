@@ -61,6 +61,8 @@ bool ProfileStore::create(const std::string& name, const std::string& server, st
     return false;
   }
   std::filesystem::create_directories(folder, error);
+  // a new career keeps only its own progress: it never takes the game data's old saves
+  std::ofstream(folder / "own-progress").flush();
   if (!server.empty()) {
     auto address = normalServer(server);
     if (address.empty()) {
