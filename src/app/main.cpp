@@ -359,7 +359,8 @@ class Control {
   Control() : folder_(rr3::platform::current()->aid("RR3_CONTROL")) {
     if (!folder_.empty()) std::filesystem::create_directories(folder_);
   }
-  void frame(Taps& taps, Shots& shots, Controls& controls, const std::function<void(bool)>& back) {
+  void frame(Taps& taps, Shots& shots, Controls& controls, const std::function<void(bool)>& back,
+             const std::function<void(rr3::engine::jni::TextEdit, const std::string&)>& edit) {
     if (folder_.empty() || ++frames_ % kEveryFrames != 0) return;
     std::error_code error;
     std::vector<std::filesystem::path> files;
@@ -389,6 +390,12 @@ class Control {
             auto found = kNames.find(name);
             if (found != kNames.end()) controls.key(found->second, state == "down");
           }
+        } else if (command == "type") {  // text typed into the game's open text field
+          std::string text;
+          std::getline(words >> std::ws, text);
+          edit(rr3::engine::jni::TextEdit::Type, text);
+        } else if (command == "done") {
+          edit(rr3::engine::jni::TextEdit::Done, {});
         } else if (command == "escape") {  // Android's back, as the Escape key
           back(true);
           back(false);
@@ -504,6 +511,11 @@ void play(const std::filesystem::path& folder, bool trace) {
     session.uploadSave();
     end(true);
   };
+  // what was typed into the game's text field goes back to it
+  auto sendText = [&step, &session](const rr3::engine::jni::TextFieldChange& change) {
+    step(change.done ? "onKeyboardInputDone" : "onKeyboardInputUpdate",
+         {session.javaString(change.text), static_cast<std::uint64_t>(change.field)});
+  };
   step("onViewCreatedJNI");
   auto [gameW, gameH] = session.gameSize();
   step("onViewChangedJNI", {static_cast<std::uint64_t>(gameW), static_cast<std::uint64_t>(gameH), kLandscape, kRotation90});
@@ -547,7 +559,25 @@ void play(const std::filesystem::path& folder, bool trace) {
           step("onViewChangedJNI", {static_cast<std::uint64_t>(session.gameSize().first),
                                     static_cast<std::uint64_t>(session.gameSize().second), kLandscape, kRotation90});
           break;
+        case Kind::Text:
+          if (auto change = rr3::engine::jni::editTextField(rr3::engine::jni::TextEdit::Type, event.text)) {
+            sendText(*change);
+          }
+          break;
         case Kind::Key:
+          if (event.down && rr3::engine::jni::textFieldOpen()) {
+            using rr3::engine::jni::TextEdit;
+            using rr3::platform::Key;
+            auto edit = event.key == Key::Backspace ? std::optional(TextEdit::Erase)
+                        : event.key == Key::Enter   ? std::optional(TextEdit::Done)
+                        : event.key == Key::Escape  ? std::optional(TextEdit::Cancel)
+                                                    : std::nullopt;
+            if (edit) {
+              if (auto change = rr3::engine::jni::editTextField(*edit)) sendText(*change);
+            }
+            break;  // keys typed into a field never reach the controls
+          }
+          if (rr3::engine::jni::textFieldOpen()) break;
           if (event.key == rr3::platform::Key::F11) {
             if (event.down) window->setFullscreen(!window->fullscreen());
           } else if (event.key == rr3::platform::Key::Escape) {
@@ -558,7 +588,12 @@ void play(const std::filesystem::path& folder, bool trace) {
           break;
       }
     }
-    control.frame(taps, shots, controls, [&step](bool down) { step(down ? "onKeyPressed" : "onKeyReleased", {kAndroidBack}); });
+    control.frame(
+        taps, shots, controls,
+        [&step](bool down) { step(down ? "onKeyPressed" : "onKeyReleased", {kAndroidBack}); },
+        [&sendText](rr3::engine::jni::TextEdit edit, const std::string& text) {
+          if (auto change = rr3::engine::jni::editTextField(edit, text)) sendText(*change);
+        });
     if (std::chrono::steady_clock::now() - lastUpload > kUploadEvery) {
       lastUpload = std::chrono::steady_clock::now();
       if (session.uploadSave() == rr3::saves::SaveSync::Upload::Stale) {
@@ -589,6 +624,7 @@ void play(const std::filesystem::path& folder, bool trace) {
     t = Clock::now();
     step("onViewRenderJNI", {kLandscape, kRotation90});
     if (rr3::engine::jni::takeExitRequest()) close();
+    if (auto on = rr3::engine::jni::takeTextInputChange()) window->textInput(*on);
     auto gameMs = seconds(t) * 1000.0;
     rate.part(1, seconds(t));
     session.present();

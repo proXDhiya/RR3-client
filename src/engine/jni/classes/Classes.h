@@ -26,6 +26,20 @@ void installGame(Vm& vm, const Device& device);
 // whether the game asked to close (its own Exit: Escape, then Exit the game); asking clears it
 bool takeExitRequest();
 
+// The game's text field (team names, search, the team wall): MainActivity.showKeyboardInput opens
+// one, the PC keyboard types into it. An edit gives the text to send back to the game with
+// onKeyboardInputUpdate, or with onKeyboardInputDone when the field is done.
+enum class TextEdit : std::uint8_t { Type, Erase, Done, Cancel };
+struct TextFieldChange {
+  std::string text;
+  std::int64_t field = 0;
+  bool done = false;
+};
+bool textFieldOpen();
+std::optional<TextFieldChange> editTextField(TextEdit edit, const std::string& typed = {});
+// whether the window's text input must start (true) or stop (false) since the last ask
+std::optional<bool> takeTextInputChange();
+
 // java.util maps, lists, sets, iterators, Date and the boxed numbers
 void installCollections(Vm& vm);
 Handle makeMap(Vm& vm, const std::vector<std::pair<std::string, std::string>>& values);

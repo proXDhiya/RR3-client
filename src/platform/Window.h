@@ -15,7 +15,7 @@ enum class Key : std::uint8_t {
 };
 
 struct WindowEvent {
-  enum class Kind : std::uint8_t { Quit, Press, Move, Release, Key, Resize };
+  enum class Kind : std::uint8_t { Quit, Press, Move, Release, Key, Resize, Text };
   Kind kind = Kind::Quit;
   float x = 0;
   float y = 0;
@@ -23,6 +23,7 @@ struct WindowEvent {
   bool down = false;     // Kind::Key: pressed or released
   std::int32_t width = 0;
   std::int32_t height = 0;
+  std::string text = {};  // Kind::Text: typed or pasted (Ctrl+V) text, UTF-8
 };
 
 class Window {
@@ -36,6 +37,8 @@ class Window {
   virtual void setFullscreen(bool on) = 0;
   virtual bool fullscreen() const = 0;
   virtual void setTitle(const std::string& title) = 0;
+  // typed text arrives as Kind::Text events while on (a text field of the game is open)
+  virtual void textInput(bool on) = 0;
   virtual void swap() = 0;
   virtual std::vector<WindowEvent> events() = 0;
   virtual std::int32_t width() const = 0;

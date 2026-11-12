@@ -71,3 +71,36 @@ TEST(Jni, TheTablesPointToTheRuntime) {
 
 }  // namespace
 }  // namespace rr3::engine::jni
+
+namespace rr3::engine::jni {
+namespace {
+
+TEST(GameText, TheKeyboardTypesIntoTheGamesTextField) {
+  Vm vm([](const std::string&) {});
+  installLanguage(vm);
+  installGame(vm, Device{});
+  const auto* show = vm.find("com/firemint/realracing/MainActivity", "showKeyboardInput", "");
+  ASSERT_NE(show, nullptr);
+  std::array<Value, 6> field{Value::of(77), Value::of(5), Value::of(1), Value::of(1), Value::of(0),
+                             Value::handle(vm.string("ab"))};
+  (*show)(vm, 0, field);
+  EXPECT_TRUE(textFieldOpen());
+  EXPECT_EQ(takeTextInputChange(), std::optional(true)) << "the window starts its text input";
+
+  auto typed = editTextField(TextEdit::Type, "c-d!e");
+  ASSERT_TRUE(typed.has_value());
+  EXPECT_EQ(typed->text, "abCDE") << "typed text: upper case, letters and digits, 5 at most";
+  EXPECT_EQ(typed->field, 77);
+  EXPECT_FALSE(editTextField(TextEdit::Type, "x").has_value()) << "the field is full";
+  EXPECT_EQ(editTextField(TextEdit::Erase)->text, "abCD");
+
+  auto cancelled = editTextField(TextEdit::Cancel);
+  ASSERT_TRUE(cancelled.has_value());
+  EXPECT_TRUE(cancelled->done);
+  EXPECT_EQ(cancelled->text, "ab") << "Escape gives the field back its first text";
+  EXPECT_FALSE(textFieldOpen());
+  EXPECT_EQ(takeTextInputChange(), std::optional(false));
+}
+
+}  // namespace
+}  // namespace rr3::engine::jni

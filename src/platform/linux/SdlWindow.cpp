@@ -33,6 +33,9 @@ Key keyOf(SDL_Keycode code) {
   }
 }
 
+constexpr int kMinimumWidth = 960;
+constexpr int kMinimumHeight = 540;
+
 class SdlWindow final : public Window {
  public:
   SdlWindow(SDL_Window* window, SDL_GLContext context) : window_(window), context_(context) {}
@@ -52,6 +55,13 @@ class SdlWindow final : public Window {
     return (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN_DESKTOP;
   }
   void setTitle(const std::string& title) override { SDL_SetWindowTitle(window_, title.c_str()); }
+  void textInput(bool on) override {
+    if (on) {
+      SDL_StartTextInput();
+    } else {
+      SDL_StopTextInput();
+    }
+  }
 
   void* glFunction(const std::string& name) override { return SDL_GL_GetProcAddress(name.c_str()); }
   void swap() override { SDL_GL_SwapWindow(window_); }
@@ -102,9 +112,26 @@ class SdlWindow final : public Window {
             out.push_back({WindowEvent::Kind::Release, float(e.button.x), float(e.button.y)});
           }
           break;
+        case SDL_TEXTINPUT: {
+          WindowEvent typed{WindowEvent::Kind::Text};
+          typed.text = e.text.text;
+          out.push_back(typed);
+          break;
+        }
         case SDL_KEYDOWN:
         case SDL_KEYUP: {
-          if (e.key.repeat != 0) break;
+          if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_v && (e.key.keysym.mod & KMOD_CTRL) != 0 &&
+              SDL_IsTextInputActive() == SDL_TRUE) {
+            WindowEvent pasted{WindowEvent::Kind::Text};
+            if (char* clip = SDL_GetClipboardText(); clip != nullptr) {
+              pasted.text = clip;
+              SDL_free(clip);
+            }
+            out.push_back(pasted);
+            break;
+          }
+          // Backspace repeats while held in a text field, as on a phone's keyboard
+          if (e.key.repeat != 0 && !(SDL_IsTextInputActive() == SDL_TRUE && e.key.keysym.sym == SDLK_BACKSPACE)) break;
           WindowEvent key{WindowEvent::Kind::Key};
           key.key = keyOf(e.key.keysym.sym);
           key.down = e.type == SDL_KEYDOWN;
@@ -152,6 +179,9 @@ std::unique_ptr<Window> openWindow(const std::string& title, std::int32_t width,
     SDL_Quit();
     return nullptr;
   }
+  // smaller, the game's menus fall apart (and some of them crash)
+  SDL_SetWindowMinimumSize(window, kMinimumWidth, kMinimumHeight);
+  SDL_StopTextInput();  // on only while a text field of the game is open
   auto* context = SDL_GL_CreateContext(window);
   if (context == nullptr) {
     error = SDL_GetError();
