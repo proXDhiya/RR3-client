@@ -14,8 +14,16 @@ enum class Key : std::uint8_t {
   None, Up, Down, Left, Right, W, A, S, D, Enter, Backspace, Space, Tab, P, Q, E, Escape, F11
 };
 
+// a gamepad's buttons and axes, by their place on an Xbox-style pad
+enum class PadButton : std::uint8_t {
+  A, B, X, Y, LeftShoulder, RightShoulder, Back, Start, DpadLeft, DpadRight, DpadUp, DpadDown
+};
+enum class PadAxis : std::uint8_t { LeftX, LeftY, RightX, RightY, LeftTrigger, RightTrigger };
+
 struct WindowEvent {
-  enum class Kind : std::uint8_t { Quit, Press, Move, Release, Key, Resize, Text };
+  enum class Kind : std::uint8_t {
+    Quit, Press, Move, Release, Key, Resize, Text, PadAdded, PadRemoved, PadButton, PadAxis
+  };
   Kind kind = Kind::Quit;
   float x = 0;
   float y = 0;
@@ -23,7 +31,11 @@ struct WindowEvent {
   bool down = false;     // Kind::Key: pressed or released
   std::int32_t width = 0;
   std::int32_t height = 0;
-  std::string text = {};  // Kind::Text: typed or pasted (Ctrl+V) text, UTF-8
+  std::string text = {};  // Kind::Text: typed or pasted (Ctrl+V) text, UTF-8; PadAdded: the pad's name
+  std::int32_t pad = 0;   // Pad*: the gamepad, the same number from its PadAdded to its PadRemoved
+  PadButton button = PadButton::A;  // PadButton (pressed or released: down)
+  PadAxis axis = PadAxis::LeftX;    // PadAxis: the stick or trigger, value -1..1 (triggers 0..1)
+  float value = 0;
 };
 
 class Window {

@@ -302,6 +302,29 @@ class Controls {
                            {kKeyboard, down ? 1U : 0U, static_cast<std::uint64_t>(button)});
     }
   }
+  // a real gamepad: connected, its buttons and sticks as they are
+  void padAdded(std::int32_t pad, const std::string& name) {
+    constexpr std::uint64_t kAllButtons = 1 | 2 | 8 | 16 | 64 | 128 | 256 | 512;
+    session_.controllers("ControllerConnectedJNI",
+                         {session_.javaString(name), session_.javaString("rr3-client-" + std::to_string(pad)),
+                          static_cast<std::uint64_t>(pad), kAllButtons});
+    std::cout << "gamepad connected: " << name << "\n";
+  }
+  void padRemoved(std::int32_t pad) {
+    session_.controllers("ControllerDisconnectedJNI", {static_cast<std::uint64_t>(pad)});
+  }
+  void padButton(std::int32_t pad, rr3::platform::PadButton button, bool down) {
+    // the game's ControllerButtons in the order of PadButton: A B X Y L1 R1 SELECT START DPAD
+    static constexpr std::array<int, 12> kGame{0, 1, 2, 3, 4, 5, 12, 13, 8, 9, 10, 11};
+    session_.controllers("SetButtonValueJNI",
+                         {static_cast<std::uint64_t>(pad), down ? 1U : 0U,
+                          static_cast<std::uint64_t>(kGame.at(static_cast<std::size_t>(button)))});
+  }
+  void padAxis(std::int32_t pad, rr3::platform::PadAxis axis, float value) {
+    // the game's axes in the order of PadAxis: LX LY RX RY LT RT
+    session_.controllers("SetJoystickValueJNI",
+                         {static_cast<std::uint64_t>(pad), static_cast<std::uint64_t>(axis)}, {value});
+  }
   // per frame: steering ramps like a stick, throttle and brake are full triggers
   void frame(double seconds) {
     bool left = held_.contains(Key::Left) || held_.contains(Key::A);
@@ -558,6 +581,18 @@ void play(const std::filesystem::path& folder, bool trace) {
           session.screen(event.width, event.height);
           step("onViewChangedJNI", {static_cast<std::uint64_t>(session.gameSize().first),
                                     static_cast<std::uint64_t>(session.gameSize().second), kLandscape, kRotation90});
+          break;
+        case Kind::PadAdded:
+          controls.padAdded(event.pad, event.text);
+          break;
+        case Kind::PadRemoved:
+          controls.padRemoved(event.pad);
+          break;
+        case Kind::PadButton:
+          controls.padButton(event.pad, event.button, event.down);
+          break;
+        case Kind::PadAxis:
+          controls.padAxis(event.pad, event.axis, event.value);
           break;
         case Kind::Text:
           if (auto change = rr3::engine::jni::editTextField(rr3::engine::jni::TextEdit::Type, event.text)) {

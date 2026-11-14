@@ -1,6 +1,10 @@
 // The window on SDL2, with an OpenGL ES 3 context through the system's EGL.
 #include <SDL.h>
 
+#include <algorithm>
+#include <map>
+#include <optional>
+
 #include "platform/Window.h"
 
 namespace rr3::platform {
@@ -33,6 +37,38 @@ Key keyOf(SDL_Keycode code) {
   }
 }
 
+constexpr float kAxisFull = 32767.0F;
+
+std::optional<PadButton> padButtonOf(std::uint8_t button) {
+  switch (button) {
+    case SDL_CONTROLLER_BUTTON_A: return PadButton::A;
+    case SDL_CONTROLLER_BUTTON_B: return PadButton::B;
+    case SDL_CONTROLLER_BUTTON_X: return PadButton::X;
+    case SDL_CONTROLLER_BUTTON_Y: return PadButton::Y;
+    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return PadButton::LeftShoulder;
+    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return PadButton::RightShoulder;
+    case SDL_CONTROLLER_BUTTON_BACK: return PadButton::Back;
+    case SDL_CONTROLLER_BUTTON_START: return PadButton::Start;
+    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return PadButton::DpadLeft;
+    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return PadButton::DpadRight;
+    case SDL_CONTROLLER_BUTTON_DPAD_UP: return PadButton::DpadUp;
+    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return PadButton::DpadDown;
+    default: return std::nullopt;
+  }
+}
+
+std::optional<PadAxis> padAxisOf(std::uint8_t axis) {
+  switch (axis) {
+    case SDL_CONTROLLER_AXIS_LEFTX: return PadAxis::LeftX;
+    case SDL_CONTROLLER_AXIS_LEFTY: return PadAxis::LeftY;
+    case SDL_CONTROLLER_AXIS_RIGHTX: return PadAxis::RightX;
+    case SDL_CONTROLLER_AXIS_RIGHTY: return PadAxis::RightY;
+    case SDL_CONTROLLER_AXIS_TRIGGERLEFT: return PadAxis::LeftTrigger;
+    case SDL_CONTROLLER_AXIS_TRIGGERRIGHT: return PadAxis::RightTrigger;
+    default: return std::nullopt;
+  }
+}
+
 constexpr int kMinimumWidth = 960;
 constexpr int kMinimumHeight = 540;
 
@@ -40,6 +76,7 @@ class SdlWindow final : public Window {
  public:
   SdlWindow(SDL_Window* window, SDL_GLContext context) : window_(window), context_(context) {}
   ~SdlWindow() override {
+    for (auto& [id, pad] : pads_) SDL_GameControllerClose(pad);
     SDL_GL_DeleteContext(context_);
     SDL_DestroyWindow(window_);
     SDL_Quit();
@@ -112,6 +149,44 @@ class SdlWindow final : public Window {
             out.push_back({WindowEvent::Kind::Release, float(e.button.x), float(e.button.y)});
           }
           break;
+        case SDL_CONTROLLERDEVICEADDED:
+          if (auto* pad = SDL_GameControllerOpen(e.cdevice.which); pad != nullptr) {
+            WindowEvent added{WindowEvent::Kind::PadAdded};
+            added.pad = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad));
+            const char* name = SDL_GameControllerName(pad);
+            added.text = name != nullptr ? name : "Gamepad";
+            pads_[added.pad] = pad;
+            out.push_back(added);
+          }
+          break;
+        case SDL_CONTROLLERDEVICEREMOVED:
+          if (auto found = pads_.find(e.cdevice.which); found != pads_.end()) {
+            SDL_GameControllerClose(found->second);
+            pads_.erase(found);
+            WindowEvent removed{WindowEvent::Kind::PadRemoved};
+            removed.pad = e.cdevice.which;
+            out.push_back(removed);
+          }
+          break;
+        case SDL_CONTROLLERBUTTONDOWN:
+        case SDL_CONTROLLERBUTTONUP:
+          if (auto button = padButtonOf(e.cbutton.button)) {
+            WindowEvent pressed{WindowEvent::Kind::PadButton};
+            pressed.pad = e.cbutton.which;
+            pressed.button = *button;
+            pressed.down = e.type == SDL_CONTROLLERBUTTONDOWN;
+            out.push_back(pressed);
+          }
+          break;
+        case SDL_CONTROLLERAXISMOTION:
+          if (auto axis = padAxisOf(e.caxis.axis)) {
+            WindowEvent moved{WindowEvent::Kind::PadAxis};
+            moved.pad = e.caxis.which;
+            moved.axis = *axis;
+            moved.value = std::clamp(static_cast<float>(e.caxis.value) / kAxisFull, -1.0F, 1.0F);
+            out.push_back(moved);
+          }
+          break;
         case SDL_TEXTINPUT: {
           WindowEvent typed{WindowEvent::Kind::Text};
           typed.text = e.text.text;
@@ -154,6 +229,7 @@ class SdlWindow final : public Window {
   }
 
  private:
+  std::map<SDL_JoystickID, SDL_GameController*> pads_;
   SDL_Window* window_;
   SDL_GLContext context_;
 };
@@ -162,7 +238,7 @@ class SdlWindow final : public Window {
 
 std::unique_ptr<Window> openWindow(const std::string& title, std::int32_t width,
                                    std::int32_t height, std::string& error) {
-  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
+  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
     error = SDL_GetError();
     return nullptr;
   }
