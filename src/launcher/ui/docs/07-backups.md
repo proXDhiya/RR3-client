@@ -1,26 +1,25 @@
 # Backups
 
-Each career keeps its own **backups**. They are restore points you can go back to.
+A career on a server has **restore points**: the server keeps earlier saves of the career, and you can go
+back to one. They are listed in the career's **Backups** tab while you are signed in.
 
-| Kind | When it is made | How long it is kept |
-|---|---|---|
-| **After playing** | Automatically, every time the game closes | The last 5 |
-| **Manual backup** | When you press **Back up now**, with an optional note | Until you delete it |
-| **Before a restore** | Automatically, just before a restore | Until you delete it |
+| Kind | When it is made |
+|---|---|
+| **Automatic** | By the server, when the game sends it the career's progress while you play and when the game closes |
+| **Back up now** | When you press **Back up now**: the career's progress as it is on this PC |
 
-## Restoring a backup
+A career that plays offline has no restore points. Use **Export** to keep a copy of it (see *Export and
+import careers*).
+
+## Restoring a restore point
 
 1. Open **Careers** and select the career.
-2. In **Backups**, press **Restore** next to the backup you want.
+2. In **Backups**, press **Restore** next to the restore point you want.
 3. Confirm.
 
-The career goes back to that moment. If it is the active career, the game starts from the restored
-state next time.
+The server puts that save back. The game starts from it the next time you play.
 
-> **Tip** A restore can always be undone. The career's state just before the restore is kept as a
-> *Before a restore* backup.
+## Where restore points are kept
 
-## Where backups are kept
-
-In `var/lib/saves/`, inside each career's folder, under `backups/`. Backups are not included when you
-export a career.
+On your server. The launcher never keeps copies of a career on this PC, and it does not delete restore
+points.

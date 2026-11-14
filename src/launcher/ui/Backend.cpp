@@ -110,7 +110,7 @@ struct Topic {
 
 const QList<QPair<QString, QStringList>> kGroups{
     {"Get started", {"getting-started", "installing", "game-data"}},
-    {"Use the launcher", {"playing", "careers", "backups", "export-import", "settings"}},
+    {"Use the launcher", {"playing", "careers", "playing-online", "backups", "export-import", "settings"}},
     {"Monitor", {"performance", "logs"}},
     {"Reference", {"troubleshooting", "files-and-commands"}}};
 

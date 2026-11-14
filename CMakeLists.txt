@@ -261,13 +261,14 @@ if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND AND Qt6Widgets_FOUND AND Qt6Networ
     src/launcher/ui/docs/03-game-data.md
     src/launcher/ui/docs/04-playing.md
     src/launcher/ui/docs/05-careers.md
-    src/launcher/ui/docs/06-backups.md
-    src/launcher/ui/docs/07-export-import.md
-    src/launcher/ui/docs/08-settings.md
-    src/launcher/ui/docs/11-performance.md
-    src/launcher/ui/docs/12-logs.md
-    src/launcher/ui/docs/13-troubleshooting.md
-    src/launcher/ui/docs/14-files-and-commands.md
+    src/launcher/ui/docs/06-playing-online.md
+    src/launcher/ui/docs/07-backups.md
+    src/launcher/ui/docs/08-export-import.md
+    src/launcher/ui/docs/09-settings.md
+    src/launcher/ui/docs/10-performance.md
+    src/launcher/ui/docs/11-logs.md
+    src/launcher/ui/docs/12-troubleshooting.md
+    src/launcher/ui/docs/13-files-and-commands.md
     RESOURCE_PREFIX /)
   target_compile_options(rr3-launcher PRIVATE ${RR3_WARNINGS})
   target_link_libraries(rr3-launcher PRIVATE rr3-launcher-core rr3-gamefiles rr3-saves rr3-platform Qt6::Quick Qt6::QuickControls2
@@ -326,6 +327,7 @@ gtest_discover_tests(rr3-client-tests)
 add_test(NAME architecture COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/check.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME game-folder-ignored COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/ignored.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME launcher-pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/pages.sh ${CMAKE_SOURCE_DIR})
+add_test(NAME launcher-help COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/help.sh ${CMAKE_SOURCE_DIR})
 
 # packaging: the client and its launcher, never a file of the game (the player brings their own)
 include(GNUInstallDirs)

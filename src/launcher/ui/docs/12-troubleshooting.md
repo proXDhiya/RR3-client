@@ -2,7 +2,7 @@
 
 ## The launcher says "Game data missing"
 
-The cars and tracks are not imported yet. See *Game data*.
+The APK or the cars and tracks are not there yet. See *Game data*.
 
 ## The game does not start, or closes right away
 
@@ -10,14 +10,19 @@ The cars and tracks are not imported yet. See *Game data*.
 2. Look at the **Errors** and **Console** tabs.
 3. Press **Export report** to keep the details.
 
-## The launcher says "The game is not installed yet"
+## Sign in does not finish
 
-Run `bin/rr3-install /path/to/real-racing-3-14-0-1.apk` (see *Installing the game*).
+Check the server's address in the career (point at **Sign in** to see it), and that the server's page
+opens in your browser. Press **Cancel** and **Sign in** again for a new code. See *Playing online*.
+
+## Multiplayer says there is no connection
+
+The career plays offline. Multiplayer needs a career on a server (see *Playing online*).
 
 ## Buttons in Careers are greyed out
 
-Careers cannot be switched, created, imported or restored while the game is running. Point at a button
-to see why it is unavailable.
+Careers cannot be switched, created, imported or deleted while the game is running. Point at a button to
+see why it is unavailable.
 
 ## Menus are slower than races
 
@@ -31,13 +36,10 @@ Check **Settings**, under **Audio**, for the volume and mute. Then check your sy
 
 Only one launcher runs at a time. Starting it again brings the open window to the front.
 
-## The menu entry stopped working after moving the folder
-
-Run `bin/rr3-install --menu`.
-
 ## Starting completely fresh
 
 Open **Careers** and press **New career**. You get a career from zero and keep your others.
 
-> **Important** To remove everything of yours, close the launcher and delete `var/lib/saves`, `var/log`
-> and `etc`. The game data in `var/lib/android` can stay.
+> **Important** To remove everything of yours from this PC, close the launcher and delete
+> `~/.local/share/rr3-client`, `~/.local/state/rr3-client` and `~/.config/rr3-client`. Your game folder
+> stays where it is, and a server keeps the saves of its careers.

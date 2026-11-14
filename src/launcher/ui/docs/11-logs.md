@@ -1,15 +1,14 @@
 # Logs
 
-Every time the game runs, a **session** is recorded in its own folder in `var/log/sessions/`.
+Every time the game runs, a **session** is recorded in its own folder in
+`~/.local/state/rr3-client/logs/sessions/`.
 
 | File | Contents |
 |---|---|
-| `game.log` | Everything that happened, with time and thread |
+| `console.log` | Everything the game and the client wrote, including crash reports |
 | `errors.log` | Only warnings and errors |
-| `console.log` | Raw output, including crash reports |
 | `metrics.csv` | One row per second of performance data |
 | `session.json` | Settings, career, PC, version and how the session ended |
-| `network/` | Every request the game made to its servers, which are offline |
 
 ## Using the Logs page
 
@@ -32,7 +31,4 @@ The viewer works like an editor, but read only.
 | See the date on each line | The clock button |
 | Keep the newest lines in view | The follow button, while the game runs |
 
-**Export report** saves the whole session folder as a `.zip`, which is useful when asking for help.
-
-> **Note** Some messages are errors only because EA's servers are closed. They are marked
-> *[expected offline]* and are not counted as errors.
+**Export report** saves the whole session folder as a `.tar.gz`, which is useful when asking for help.

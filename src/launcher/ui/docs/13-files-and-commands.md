@@ -2,41 +2,32 @@
 
 ## Folders
 
+The client keeps everything in your home folder, in the usual Linux places.
+
 | Folder | Contents |
 |---|---|
-| `bin/` | The commands below |
-| `lib/rr3/` | The launcher and the game runtime, in Python |
-| `lib/*.so` | The native runtime |
-| `src/` | The C and C++ sources of the native runtime. `src/build` rebuilds it. |
-| `share/rr3-launcher/` | The launcher's interface and this documentation |
-| `etc/settings.json` | Your settings |
-| `etc/events.json` | Rescheduled events (see *Events*) |
-| `var/lib/overlay/` | The game's event data with your dates |
-| `etc/server.json` | The built-in server's settings (see *Server*) |
-| `var/log/launcher.log` | The launcher's own warnings, from its last start |
-| `var/lib/apk/` | Your APK |
-| `var/lib/extracted/` | The game's libraries, read from the APK |
-| `var/lib/android/` | The game's file system: the game data and the active career's live files |
-| `var/lib/saves/` | Careers and their backups |
-| `var/log/sessions/` | One folder per play session |
-| `var/run/` | Files used while the game runs |
-| `third_party/` | The ARM64 translator, downloaded and built by `rr3-install` |
+| `~/.config/rr3-client/launcher.json` | Your settings, the game folder and the active career |
+| `~/.config/rr3-client/launcher.ini` | The launcher window's size and place |
+| `~/.local/share/rr3-client/profiles/` | One folder per career: its progress, driver and server sign-in |
+| `~/.local/share/rr3-client/game/` | The game data unpacked by **Import from .zip** |
+| `~/.local/state/rr3-client/logs/sessions/` | One folder per play session (see *Logs*) |
+| `~/.local/state/rr3-client/live.json` | The running game's live figures, for **Performance** |
 
-> **Note** Your APK, game data, careers, settings and logs are never committed to git.
+Your game folder stays where you chose it. The client only reads it. Changed copies of game files,
+such as the event dates of a career, go into the career's own folder.
+
+> **Note** A career on a server holds the sign-in token of that server in its folder. Do not share a
+> career folder. Use **Export** instead.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `bin/rr3-launcher` | Opens the launcher |
-| `bin/rr3-play` | Starts the game directly with the launcher's settings |
-| `bin/rr3-saves list` | Lists careers. The active one is marked with `*`. |
-| `bin/rr3-saves new NAME` | Starts a new career from zero and makes it active |
-| `bin/rr3-saves use ID` | Makes a career active |
-| `bin/rr3-saves backup ID NOTE` | Backs up a career. The note is optional. |
-| `bin/rr3-saves backups ID` | Lists a career's backups |
-| `bin/rr3-saves restore ID BACKUP` | Restores a backup |
-| `bin/rr3-saves export ID FILE` | Exports a career to a zip |
-| `bin/rr3-saves import FILE` | Imports a career from a zip |
-| `bin/rr3-import FOLDER` | Imports game data from a folder or a zip |
-| `bin/rr3-install APK` | Installs or rebuilds. `--menu` creates the menu entry again. |
+| `rr3-launcher` | Opens the launcher |
+| `rr3-client play [folder]` | Plays the game in a window, with the career and settings the launcher passes |
+| `rr3-client check-game [folder]` | Checks a game folder and prints the APK version, or names each missing file |
+| `rr3-client start-game [folder]` | Loads and starts the game without a window, and reports, for diagnostics |
+| `rr3-client load-game [folder]` | Loads the game's libraries and lists what the client does not provide yet, for diagnostics |
+
+`--trace` after `play` or `start-game` lists every system call the game makes. Without a folder, the
+commands use `game/` in the current folder.

@@ -1,6 +1,6 @@
 # Settings
 
-Settings are saved in `etc/settings.json`. Game settings apply the **next time the game starts**. The
+Settings are saved in `~/.config/rr3-client/launcher.json`. Game settings apply the **next time the game starts**. The
 launcher's own theme applies at once.
 
 Changes are kept as a draft until you press **Save changes** or Ctrl+S. **Revert** throws the draft
@@ -33,9 +33,8 @@ The difference shows most in a race. The menus use the same simple scene on ever
 | **High** | The high end phone profile. Sharp, without anti aliasing. |
 | **Ultra** | Everything the game can do: 4x anti aliasing (smooth edges), HDR with tone mapping, real time car shadows, reflections, ambient occlusion and sharper distant textures. |
 
-> **Note** On phones, Ultra's anti aliasing comes from a feature of phone graphics chips. The launcher
-> provides the same feature on a PC graphics card, so Ultra looks as intended. The game log shows
-> *anti-aliasing: 4x MSAA* when it is on.
+> **Note** On phones, Ultra's anti aliasing comes from a feature of phone graphics chips. The client
+> provides the same feature on a PC graphics card, so Ultra looks as intended.
 
 ## Display
 
@@ -60,7 +59,7 @@ The difference shows most in a race. The menus use the same simple scene on ever
 
 ## Game files
 
-Shows the APK and the game data, and imports game data (see *Game data*).
+Shows the APK and the game data, imports game data and opens the game folder (see *Game data*).
 
 ### Why not DLSS
 

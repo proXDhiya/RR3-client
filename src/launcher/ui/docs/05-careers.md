@@ -1,19 +1,19 @@
 # Careers
 
 A **career** is a separate save game: your garage, money, progress and events. You can have as many as
-you like and switch between them.
+you like and switch between them. Each career plays offline, or online on one server (see *Playing
+online*).
 
 The **active** career is the one the game plays when you press Play. It is marked **Active**, or **In
 game** while you play. Only one career is active at a time.
 
-## How switching works
+## How it works
 
-The game reads and writes its progress in its own file system, like on a phone. The active career's
-files are there while you play. Each career also has its own folder in `var/lib/saves/`.
+Each career has its own folder in `~/.local/share/rr3-client/profiles/`. The game reads and writes the
+active career's folder directly, so switching is instant and nothing is copied around.
 
-1. When the game closes, the progress is copied into the active career's folder and a backup is taken.
-2. When you switch careers, the current progress is first stored in its own career. Then the other
-   career's files are put in place.
+A career on a server keeps its save on that server. The game takes the server's save when it starts and
+sends its progress back when it closes.
 
 > **Note** Nothing is ever lost by switching careers.
 
@@ -21,13 +21,14 @@ files are there while you play. Each career also has its own folder in `var/lib/
 
 | Action | What it does |
 |---|---|
-| **New career** | Stores the current career, then starts a brand new one from zero and makes it active. |
+| **New career** | A brand new career from zero. Enter a server address to play it online, or leave it empty to play offline. |
 | **Use this career** | Makes the selected career the active one. |
 | **Use and play** | Makes it active and starts the game. |
+| **Sign in** and **Sign out** | For a career on a server (see *Playing online*). |
 | **Rename and notes** (pencil) | Changes the name and the notes. |
-| **Duplicate** | Makes a separate copy you can play without touching the original. Its backups stay with the original. |
-| **Export** | Saves the career as a `.zip` file (see *Export and import careers*). |
-| **Delete** | Removes the career and its backups for good. The active career cannot be deleted. Use another one first. |
+| **Duplicate** | Makes a separate copy you can play without touching the original. The copy plays offline: the account stays with the original. |
+| **Export** | Saves the career's progress as a `.rr3save` file (see *Export and import careers*). |
+| **Delete** | Removes the career from this PC for good. The active career cannot be deleted. Use another one first. |
 
 These actions are unavailable while the game is running. Point at a greyed out button to see why.
 
@@ -51,7 +52,8 @@ screen. The picture appears where the game shows players, such as leaderboards a
 ## Files
 
 A career's page has three tabs under its name: **Overview** (the driver), **Backups** and **Files**.
-The buttons to play, duplicate, export and delete the career are always at the top, next to its name.
+The buttons to play, sign in, duplicate, export and delete the career are always at the top, next to
+its name.
 
 The **Files** tab is a folder browser. Click a folder to open it and a file to look inside (read
 only). The path above the list shows where you are: click a part of it, or the arrow, to go back up.
@@ -61,14 +63,14 @@ What the folders hold:
 
 | Kind | What it holds |
 |---|---|
-| **Progress** | The game's save files, `doc/*.2.dat`. The game encrypts them, so the viewer shows their raw bytes. |
+| **Progress** | The game's save files. The game encrypts them, so the viewer shows their raw bytes. |
 | **Liveries** | Your car paint jobs |
 | **Device** | Answers the game stored on this virtual phone (consent, age check) and its device ID |
 | **Online sync cache** | Data the game keeps for its online sync |
 | **Game's own backups** | The previous copy the game keeps of each progress file |
 
-Click a file to open it in the viewer. It is read only. JSON is shown formatted, the small database is
-shown as tables, and everything else is shown as bytes.
+Click a file to open it in the viewer. It is read only. JSON is shown formatted, and everything else is
+shown as text or bytes.
 
 ## Play time
 

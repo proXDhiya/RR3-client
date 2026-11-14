@@ -2,34 +2,19 @@
 
 ## Export
 
-Open **Careers**, select a career and press **Export**. It is saved as a `.zip` file, in *Downloads* by
-default. Use it to keep a copy somewhere safe, or to move the career to another PC that runs RR3 Launcher.
+Open **Careers**, select a career and press **Export**. Its progress is saved as one `.rr3save` file, in
+your home folder by default. Use it to keep a copy somewhere safe, or to move the career to another PC
+that runs RR3 Client.
 
-The zip contains:
-
-| Inside the zip | What it is |
-|---|---|
-| `slot.json` | The name, notes and dates |
-| `data/fs/` | The career's progress files, by their place in the game's file system |
-| `data/device/` | The virtual phone's answers and device ID |
-
-> **Note** Backups are not included. The export is the career as it is now.
+The file holds the career's progress files only: no server address, no sign-in and no restore points.
 
 ## Import
 
-Open **Careers**, press **Import** and choose an exported `.zip`. It becomes a **new career**. It never
-replaces an existing one. Select it and press **Use this career** to play it.
+Open **Careers**, press **Import** and choose a `.rr3save` file. It becomes a **new career** that plays
+offline, named after the file. It never replaces an existing one. Select it and press **Use this career**
+to play it.
 
-For your safety, the import checks the zip first:
+For your safety, the import checks the file first:
 
-1. It must contain `slot.json`, which RR3 Launcher writes.
-2. Every file must stay inside the career. Paths that point anywhere else are refused.
-3. Unreasonably large files are refused.
-
-## From the terminal
-
-```
-bin/rr3-saves list
-bin/rr3-saves export <career-id> ~/Downloads/my-career.zip
-bin/rr3-saves import ~/Downloads/my-career.zip
-```
+1. It must be a file that **Export** wrote. Anything else is refused.
+2. Every file inside must stay inside the career. Paths that point anywhere else are refused.
