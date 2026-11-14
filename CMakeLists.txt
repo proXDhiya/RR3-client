@@ -216,7 +216,7 @@ find_package(Qt6 6.4 COMPONENTS Quick QuickControls2 Widgets Network OPTIONAL_CO
 if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND AND Qt6Widgets_FOUND AND Qt6Network_FOUND)
   qt_standard_project_setup()
   set_source_files_properties(src/launcher/ui/qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
-  foreach(page Btn Card CardHead CareersPage Chip EventsPage Field FileViewerDialog FocusRing HelpPage HomePage Icon IconBtn Kpi LineChart LogsPage Main ModalDialog NavItem PageHeader PerformancePage ScrollBarH ScrollBarV Section Segmented SelectBox ServerPage SettingRow SettingsPage SliderBar TextViewer Theme Toggle ToolTipBubble WheelScroll)
+  foreach(page Btn Card CardHead CareersPage Chip Field FileViewerDialog FocusRing HelpPage HomePage Icon IconBtn Kpi LineChart LogsPage Main ModalDialog NavItem PageHeader PerformancePage ScrollBarH ScrollBarV Section Segmented SelectBox SettingRow SettingsPage SliderBar TextViewer Theme Toggle ToolTipBubble WheelScroll)
     set_source_files_properties(src/launcher/ui/qml/${page}.qml PROPERTIES QT_RESOURCE_ALIAS ${page}.qml)
   endforeach()
   qt_add_executable(rr3-launcher src/launcher/ui/main.cpp src/launcher/ui/Backend.cpp)
@@ -227,7 +227,6 @@ if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND AND Qt6Widgets_FOUND AND Qt6Networ
     src/launcher/ui/qml/CardHead.qml
     src/launcher/ui/qml/CareersPage.qml
     src/launcher/ui/qml/Chip.qml
-    src/launcher/ui/qml/EventsPage.qml
     src/launcher/ui/qml/Field.qml
     src/launcher/ui/qml/FileViewerDialog.qml
     src/launcher/ui/qml/FocusRing.qml
@@ -248,7 +247,6 @@ if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND AND Qt6Widgets_FOUND AND Qt6Networ
     src/launcher/ui/qml/Section.qml
     src/launcher/ui/qml/Segmented.qml
     src/launcher/ui/qml/SelectBox.qml
-    src/launcher/ui/qml/ServerPage.qml
     src/launcher/ui/qml/SettingRow.qml
     src/launcher/ui/qml/SettingsPage.qml
     src/launcher/ui/qml/SliderBar.qml
@@ -266,8 +264,6 @@ if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND AND Qt6Widgets_FOUND AND Qt6Networ
     src/launcher/ui/docs/06-backups.md
     src/launcher/ui/docs/07-export-import.md
     src/launcher/ui/docs/08-settings.md
-    src/launcher/ui/docs/09-events.md
-    src/launcher/ui/docs/10-server.md
     src/launcher/ui/docs/11-performance.md
     src/launcher/ui/docs/12-logs.md
     src/launcher/ui/docs/13-troubleshooting.md
@@ -329,6 +325,7 @@ include(GoogleTest)
 gtest_discover_tests(rr3-client-tests)
 add_test(NAME architecture COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/check.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME game-folder-ignored COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/ignored.sh ${CMAKE_SOURCE_DIR})
+add_test(NAME launcher-pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/pages.sh ${CMAKE_SOURCE_DIR})
 
 # packaging: the client and its launcher, never a file of the game (the player brings their own)
 include(GNUInstallDirs)

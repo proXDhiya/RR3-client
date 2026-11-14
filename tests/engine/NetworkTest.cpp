@@ -24,8 +24,14 @@ TEST(Resolver, ThisPcIsTheLoopback) {
 TEST(Resolver, MultiplayerMasterIsTheMultiplayerHost) {
   Resolver r{"desk", "10.0.0.5"};
   EXPECT_EQ(r.lookup("0037-mp6.cloudcell.com"), (Bytes{10, 0, 0, 5}));
-  Resolver local{"desk", "not-an-address"};
+  Resolver local{"desk", "localhost"};
   EXPECT_EQ(local.lookup("0037-mp6.cloudcell.com"), (Bytes{127, 0, 0, 1}));
+}
+
+TEST(Resolver, OfflineTheMultiplayerMasterHasNoAddress) {
+  Resolver offline{"desk", ""};
+  EXPECT_FALSE(offline.lookup("0037-mp6.cloudcell.com"));
+  EXPECT_EQ(offline.lookup("localhost"), (Bytes{127, 0, 0, 1}));
 }
 
 TEST(Resolver, EveryOtherNameFails) {

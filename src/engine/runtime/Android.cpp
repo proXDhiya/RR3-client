@@ -43,9 +43,8 @@ std::unique_ptr<Runtime> androidRuntime(platform::Memory& memory, platform::File
   descriptors.network(network.get());
   auto host = network->hostName();
   std::transform(host.begin(), host.end(), host.begin(), [](unsigned char ch) { return std::tolower(ch); });
-  // the multiplayer host: the chosen server's, else the test aid, else this PC
-  auto multiplayer = multiplayerHost.empty() ? platform::current()->aid("RR3_MP_SERVER") : multiplayerHost;
-  libc::installNetwork(*runtime, descriptors, memory, {host, multiplayer.empty() ? "127.0.0.1" : multiplayer});
+  // the multiplayer master is the career's server (none offline)
+  libc::installNetwork(*runtime, descriptors, memory, {host, multiplayerHost});
   return runtime;
 }
 

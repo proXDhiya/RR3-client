@@ -13,9 +13,8 @@ Item {
     readonly property var filled: ({ play: true, stop: true, dot: true })
     readonly property var icons: ({
         home: "M3 11.5L12 4l9 7.5 M5.5 10v9.5h13V10 M10 19.5v-5h4v5",
-        server: "M4 4.5h16v6H4z M4 13.5h16v6H4z M7.5 7.5h.01 M7.5 16.5h.01 M11 7.5h5 M11 16.5h5",
+        account: "M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M4.5 20a7.5 7.5 0 0 1 15 0",
         globe: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3 -3 15 0 18",
-        gift: "M4 11h16v9H4z M3 7.5h18V11H3z M12 7.5V20 M12 7.5C10.5 4 7 3.5 7 6s3 1.5 5 1.5 M12 7.5c1.5-3.5 5-4 5-1.5s-3 1.5-5 1.5",
         flag: "M5 21V4 M5 4h11l-2 4 2 4H5",
         sliders: "M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M14 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M8 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
         activity: "M3 12h4l3-8 4 16 3-8h4",

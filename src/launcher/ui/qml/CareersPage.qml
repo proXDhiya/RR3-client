@@ -156,7 +156,7 @@ Item {
                     }
                     Row {
                         anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                        Btn { text: "Open the page"; icon: "server"; small: true; onClicked: Qt.openUrlExternally((backend.state || {}).signInUrl) }
+                        Btn { text: "Open the page"; icon: "globe"; small: true; onClicked: Qt.openUrlExternally((backend.state || {}).signInUrl) }
                         Btn { text: "Cancel"; small: true; kind: "ghost"; onClicked: backend.cancelSignIn() }
                     }
                 }
@@ -188,7 +188,7 @@ Item {
                           tip: page.lockReason; onClicked: backend.useAndPlay(det.c.id) }
                     Btn { visible: !!det.c && det.c.active && !page.running; text: "Play"; icon: "play"; kind: "primary"; available: backend.busy === ""
                           onClicked: backend.play() }
-                    Btn { visible: !!det.c && !!det.c.server; text: det.c && det.c.signedIn ? "Sign out" : "Sign in"; icon: "server"
+                    Btn { visible: !!det.c && !!det.c.server; text: det.c && det.c.signedIn ? "Sign out" : "Sign in"; icon: "account"
                           kind: det.c && det.c.signedIn ? "ghost" : "primary"; available: backend.busy === ""
                           tip: det.c ? det.c.server : ""
                           onClicked: det.c.signedIn ? backend.signOut(det.c.id) : backend.signIn(det.c.id) }

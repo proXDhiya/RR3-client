@@ -129,3 +129,28 @@ TEST(EventOverlay, OriginalsUntouched) {
 }
 
 }  // namespace
+
+namespace {
+
+TEST(EventOverlay, OfflineEveryRoundStaysOpen) {
+  auto d = load();
+  if (!d.cipher) GTEST_SKIP() << "no game data";
+  auto overlay = std::filesystem::temp_directory_path() / "rr3-event-overlay-offline";
+  std::filesystem::remove_all(overlay);
+  rr3::gamefiles::FolderGame game(std::filesystem::path(RR3_SOURCE_DIR) / "game");
+  auto library = game.apkEntry("lib/arm64-v8a/libRealRacing3.so");
+  constexpr std::int64_t kNow = 1764547200;
+  auto report = rr3::gamefiles::writeEventOverlay(d.depot, overlay, *library, rr3::gamefiles::Schedule{}, kNow);
+  EXPECT_TRUE(report.error.empty()) << report.error;
+  auto copy = d.cipher->apply(readFile(overlay / "data" / "championships.bin.nct"));
+  auto rounds = championshipRounds(copy);
+  ASSERT_FALSE(rounds.empty());
+  for (const auto& r : rounds) {
+    if (r.expiry != 0) {
+      EXPECT_GE(r.expiry, kNow + 1000LL * 86400) << r.id << " stays open";
+    }
+  }
+  std::filesystem::remove_all(overlay);
+}
+
+}  // namespace

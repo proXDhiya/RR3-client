@@ -28,9 +28,7 @@
 #include <thread>
 
 #include "gamefiles/application/CheckGame.h"
-#include "gamefiles/domain/EventDates.h"
 #include "gamefiles/infrastructure/FolderGame.h"
-#include "gamefiles/infrastructure/GameCipher.h"
 #include "platform/Http.h"
 #include "platform/Process.h"
 #include "saves/application/SaveSync.h"
@@ -112,7 +110,7 @@ struct Topic {
 
 const QList<QPair<QString, QStringList>> kGroups{
     {"Get started", {"getting-started", "installing", "game-data"}},
-    {"Use the launcher", {"playing", "careers", "backups", "export-import", "settings", "events", "server"}},
+    {"Use the launcher", {"playing", "careers", "backups", "export-import", "settings"}},
     {"Monitor", {"performance", "logs"}},
     {"Reference", {"troubleshooting", "files-and-commands"}}};
 
@@ -539,9 +537,7 @@ void Backend::refreshState() {
                        {"fontDisplayLight", fileUrl(depot + "EurostileLTStd-Ex2.otf")},
                        {"qualityLabels", qualityLabels()},
                        {"signInCode", signInCode_},
-                       {"signInUrl", signInUrl_},
-                       {"server", QVariantMap()},
-                       {"serverDefaults", QVariantMap()}};
+                       {"signInUrl", signInUrl_}};
   emit stateChanged();
   if (!folder.isEmpty()) {
     inBackground([path = folder + "/files"] { return folderSize(path); },
@@ -1057,7 +1053,7 @@ void Backend::restoreBackup(const QString& id, const QString& backup) {
 }
 
 void Backend::deleteBackup(const QString&, const QString&) {
-  emit notify("info", "Restore points are kept by the server; its admin removes them.");
+  emit notify("info", "Restore points are kept on your server.");
 }
 
 void Backend::exportCareer(const QString& id) {
@@ -1257,138 +1253,6 @@ void Backend::openFolder(const QString& what, const QString& id) {
                  : what == "config"                   ? QFileInfo(places_.settingsFile).absolutePath()
                                                       : places_.dataFolder;
   QDesktopServices::openUrl(QUrl::fromLocalFile(path));
-}
-
-// ---- events: the game's rounds and series, the schedule of an offline career (a server's career takes its
-// server's schedule)
-QVariant Backend::eventsList() {
-  auto now = static_cast<double>(QDateTime::currentSecsSinceEpoch());
-  QVariantMap empty{{"seasons", QVariantList()}, {"now", now * 1000}, {"special", QVariantList()},
-                    {"timetrial", QVariantList()}, {"changed", 0}};
-  auto folder = readJsonFile(places_.settingsFile).value("game_folder").toString();
-  if (folder.isEmpty()) return empty;
-  gamefiles::FolderGame game(folder.toStdString());
-  auto library = game.apkEntry("lib/arm64-v8a/libRealRacing3.so");
-  if (!library) return empty;
-  std::string why;
-  auto cipher = gamefiles::GameCipher::fromLibrary(*library, why);
-  if (!cipher) return empty;
-  auto read = [&](const QString& rel) {
-    QFile f(folder + "/files/.depot/" + rel);
-    gamefiles::Bytes bytes;
-    if (f.open(QIODevice::ReadOnly)) {
-      auto all = f.readAll();
-      bytes.assign(all.begin(), all.end());
-    }
-    return cipher->apply(bytes);
-  };
-  auto planned = readJsonFile(profileFolder(readJsonFile(places_.settingsFile).value("profile").toString()) + "/events.json");
-  auto roundChanges = planned.value("rounds").toObject();
-  auto seriesChanges = planned.value("lts").toObject();
-  auto status = [now](double start, double days) {
-    if (start == 0) return QString("unknown");
-    if (now < start) return QString("upcoming");
-    return now < start + days * 86400 ? QString("active") : QString("ended");
-  };
-  // championships, newest first, each with its rounds
-  QList<QPair<QString, QVariantMap>> seasons;
-  for (const auto& r : gamefiles::championshipRounds(read("data/championships.bin.nct"))) {
-    auto id = QString::fromStdString(r.id);
-    auto change = roundChanges.value(id).toObject();
-    double start = change.isEmpty() ? static_cast<double>(r.start) : change.value("start").toDouble();
-    double days = change.isEmpty() ? r.days : change.value("days").toDouble();
-    auto seasonId = QString::fromStdString(r.season);
-    if (seasons.isEmpty() || seasons.last().first != seasonId) {
-      seasons.append({seasonId, QVariantMap{{"id", seasonId}, {"year", QString::fromStdString(r.year)}, {"rounds", QVariantList()},
-                                            {"active", false}}});
-    }
-    auto& season = seasons.last().second;
-    auto st = status(start, days);
-    auto rounds = season["rounds"].toList();
-    QString name = id;
-    name.replace('_', ' ');
-    rounds.append(QVariantMap{{"id", id}, {"number", r.number}, {"name", name}, {"start", start * 1000},
-                              {"end", (start + days * 86400) * 1000}, {"days", days}, {"status", st},
-                              {"changed", !change.isEmpty()}, {"originalStart", static_cast<double>(r.start) * 1000},
-                              {"originalDays", r.days}});
-    season["rounds"] = rounds;
-    if (st == "active") season["active"] = true;
-  }
-  QVariantList seasonList;
-  for (auto it = seasons.rbegin(); it != seasons.rend(); ++it) seasonList.append(it->second);
-  // limited time series: special events and time trials, newest first
-  QVariantList special;
-  QVariantList timetrial;
-  auto series = gamefiles::limitedSeries(read("data/events.dat.nct"));
-  for (auto it = series.rbegin(); it != series.rend(); ++it) {
-    const auto& r = *it;
-    auto key = QString::number(r.stream);
-    auto change = seriesChanges.value(key).toObject();
-    double originalDays = (static_cast<double>(r.end) - r.start) / 86400.0;
-    double start = change.isEmpty() ? r.start : change.value("start").toDouble();
-    double days = change.isEmpty() ? originalDays : change.value("days").toDouble();
-    QString kind = r.kind == 0 ? "Special event" : r.kind == 1 ? "Community event" : r.kind == 2 ? "Weekly time trial" : "Series";
-    QVariantMap item{{"id", key}, {"title", kind + " " + key}, {"kind", kind}, {"round", ""},
-                     {"start", start * 1000}, {"end", (start + days * 86400) * 1000}, {"days", std::round(days * 10) / 10},
-                     {"status", status(start, days)}, {"changed", !change.isEmpty()},
-                     {"originalStart", static_cast<double>(r.start) * 1000}, {"originalDays", std::round(originalDays * 10) / 10},
-                     {"weekly", r.kind == 2}};
-    (r.kind == 2 ? timetrial : special).append(item);
-  }
-  return QVariantMap{{"seasons", seasonList}, {"now", now * 1000}, {"changed", roundChanges.size() + seriesChanges.size()},
-                     {"special", special}, {"timetrial", timetrial}};
-}
-
-bool Backend::scheduleRound(const QString& round, double startMs, double days) {
-  auto file = profileFolder(readJsonFile(places_.settingsFile).value("profile").toString()) + "/events.json";
-  auto planned = readJsonFile(file);
-  auto rounds = planned.value("rounds").toObject();
-  rounds[round] = QJsonObject{{"start", startMs / 1000.0}, {"days", days}};
-  planned["rounds"] = rounds;
-  writeJsonFile(file, planned);
-  emit notify("ok", round + " runs from " + QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(startMs)).toString("d MMM yyyy") +
-                        " for " + QString::number(days) + " days.");
-  return true;
-}
-
-bool Backend::scheduleSeries(const QString& stream, double startMs, double days) {
-  auto file = profileFolder(readJsonFile(places_.settingsFile).value("profile").toString()) + "/events.json";
-  auto planned = readJsonFile(file);
-  auto lts = planned.value("lts").toObject();
-  lts[stream] = QJsonObject{{"start", startMs / 1000.0}, {"days", days}};
-  planned["lts"] = lts;
-  writeJsonFile(file, planned);
-  emit notify("ok", "Series " + stream + " scheduled.");
-  return true;
-}
-
-void Backend::resetRound(const QString& round) {
-  auto file = profileFolder(readJsonFile(places_.settingsFile).value("profile").toString()) + "/events.json";
-  auto planned = readJsonFile(file);
-  auto rounds = planned.value("rounds").toObject();
-  auto lts = planned.value("lts").toObject();
-  if (round.isEmpty()) {
-    rounds = {};
-    lts = {};
-  }
-  rounds.remove(round);
-  lts.remove(round);
-  planned["rounds"] = rounds;
-  planned["lts"] = lts;
-  writeJsonFile(file, planned);
-  emit notify("ok", "Back to the game's own dates.");
-}
-
-// ---- the server's settings live in RR3-server (its admin dashboard)
-bool Backend::saveServer(const QVariant&) {
-  emit notify("info", "The server's settings are changed on its admin dashboard.");
-  return false;
-}
-QVariant Backend::serverPreview(const QVariant&) { return QVariantMap(); }
-QVariant Backend::giftsInfo() { return QVariantMap{{"players", QVariantList()}}; }
-bool Backend::giveGift(const QString&, int, int, int, const QString&) {
-  emit notify("info", "Gifts are sent from the server's admin dashboard.");
-  return false;
 }
 
 // ---- help

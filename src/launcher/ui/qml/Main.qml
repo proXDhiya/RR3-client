@@ -112,7 +112,7 @@ Window {
             spacing: 4
             Repeater {
                 model: [{ k: "home", t: "Home", i: "home" }, { k: "careers", t: "Careers", i: "archive" },
-                        { k: "settings", t: "Settings", i: "sliders" }, { k: "events", t: "Events", i: "flag" }, { k: "server", t: "Server", i: "server" },
+                        { k: "settings", t: "Settings", i: "sliders" },
                         { k: "performance", t: "Performance", i: "activity" },
                         { k: "logs", t: "Logs", i: "logs" }, { k: "help", t: "Help", i: "info" }]
                 delegate: NavItem {
@@ -182,8 +182,6 @@ Window {
         PageSlot { key: "home"; page: Component { HomePage {} } }
         PageSlot { key: "careers"; page: Component { CareersPage {} } }
         PageSlot { key: "settings"; page: Component { SettingsPage {} } }
-        PageSlot { key: "events"; page: Component { EventsPage {} } }
-        PageSlot { key: "server"; page: Component { ServerPage {} } }
         PageSlot { key: "performance"; page: Component { PerformancePage {} } }
         PageSlot { key: "logs"; page: Component { LogsPage {} } }
         PageSlot { key: "help"; page: Component { HelpPage {} } }
@@ -243,11 +241,9 @@ Window {
     Shortcut { sequence: "Ctrl+1"; onActivated: win.page = "home" }
     Shortcut { sequence: "Ctrl+2"; onActivated: win.page = "careers" }
     Shortcut { sequence: "Ctrl+3"; onActivated: win.page = "settings" }
-    Shortcut { sequence: "Ctrl+4"; onActivated: win.page = "events" }
-    Shortcut { sequence: "Ctrl+5"; onActivated: win.page = "server" }
-    Shortcut { sequence: "Ctrl+6"; onActivated: win.page = "performance" }
-    Shortcut { sequence: "Ctrl+7"; onActivated: win.page = "logs" }
-    Shortcut { sequence: "Ctrl+8"; onActivated: win.page = "help" }
+    Shortcut { sequence: "Ctrl+4"; onActivated: win.page = "performance" }
+    Shortcut { sequence: "Ctrl+5"; onActivated: win.page = "logs" }
+    Shortcut { sequence: "Ctrl+6"; onActivated: win.page = "help" }
     Shortcut { sequence: "F1"; onActivated: win.page = "help" }
     Shortcut { sequence: "F5"; onActivated: backend.refresh() }
 

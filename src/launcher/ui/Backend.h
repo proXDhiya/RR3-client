@@ -86,15 +86,6 @@ class Backend final : public QObject {
   Q_INVOKABLE void exportSession(const QString& id);
   Q_INVOKABLE void exportMetrics(const QString& id);
   Q_INVOKABLE void openFolder(const QString& what, const QString& id = {});
-  // ---- events and the server
-  Q_INVOKABLE QVariant eventsList();
-  Q_INVOKABLE bool scheduleRound(const QString& round, double startMs, double days);
-  Q_INVOKABLE bool scheduleSeries(const QString& stream, double startMs, double days);
-  Q_INVOKABLE void resetRound(const QString& round);
-  Q_INVOKABLE bool saveServer(const QVariant& data);
-  Q_INVOKABLE QVariant serverPreview(const QVariant& data);
-  Q_INVOKABLE QVariant giftsInfo();
-  Q_INVOKABLE bool giveGift(const QString& player, int gold, int rdollars, int mdollars, const QString& message);
   // ---- help and text
   Q_INVOKABLE QVariant docTopics();
   Q_INVOKABLE QVariant docTopic(const QString& id, const QVariant& colors, const QString& term);

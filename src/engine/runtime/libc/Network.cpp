@@ -1,7 +1,8 @@
-// BSD sockets and name lookup, as the reference answers them. The game's sockets are the PC's
-// sockets; names resolve by the reference's rule: an address stays itself, this PC and localhost are
-// the loopback, the multiplayer master (*-mp*.cloudcell.com) is the multiplayer host, and every other
-// name fails, so the game never reaches the internet (its HTTP goes through Java to the bridge).
+// BSD sockets and name lookup. The game's sockets are the PC's sockets. Names resolve by one rule: an
+// address stays itself, this PC and localhost are the loopback, the multiplayer master
+// (*-mp*.cloudcell.com) is the career's server host (no server: no answer, so the game shows its own
+// "no connection"), and every other name fails, so the game never reaches the internet (its HTTP goes
+// through Java to the bridge).
 #include "engine/runtime/libc/Network.h"
 
 #include <algorithm>
@@ -71,6 +72,11 @@ void answer(Call& c, std::int64_t result) {
 
 std::uint16_t networkOrder(std::uint16_t v) { return static_cast<std::uint16_t>((v >> 8U) | (v << 8U)); }
 
+std::string lowerCase(std::string text) {
+  for (auto& ch : text) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  return text;
+}
+
 bool digitsOnly(const std::string& s) {
   return !s.empty() && s.find_first_not_of("0123456789") == std::string::npos;
 }
@@ -91,15 +97,17 @@ std::optional<std::array<std::uint8_t, 4>> numeric4(const std::string& text) {
   return out;
 }
 
-std::optional<std::array<std::uint8_t, 4>> Resolver::lookup(const std::string& name) const {
+std::optional<std::array<std::uint8_t, 4>> Resolver::local(const std::string& name) const {
   if (auto address = numeric4(name)) return address;
-  std::string lower(name);
-  for (auto& ch : lower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  auto lower = lowerCase(name);
   if (lower == "localhost" || lower == hostName) return std::array<std::uint8_t, 4>{127, 0, 0, 1};
-  if (lower.ends_with(".cloudcell.com") && lower.find("-mp") != std::string::npos) {
-    return numeric4(multiplayerHost).value_or(std::array<std::uint8_t, 4>{127, 0, 0, 1});
-  }
   return std::nullopt;
+}
+
+std::optional<std::array<std::uint8_t, 4>> Resolver::lookup(const std::string& name) const {
+  auto lower = lowerCase(name);
+  if (lower.ends_with(".cloudcell.com") && lower.find("-mp") != std::string::npos) return local(multiplayerHost);
+  return local(name);
 }
 
 void installNetwork(Runtime& r, Descriptors& d, platform::Memory& memory, Resolver resolver) {
