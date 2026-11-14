@@ -2,6 +2,8 @@
 // each request to the server bridge; a request the bridge cannot answer fails after 1.5 seconds, as a
 // dead host does on a real network (answering at once makes the downloader retry without pause).
 // GetInfo tells of the desktop; Facebook, Google Play and the account manager stay signed out.
+#include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <map>
 #include <memory>
@@ -11,6 +13,8 @@
 #include <vector>
 
 #include "engine/jni/classes/Classes.h"
+
+#include <stb_image.h>
 
 namespace rr3::engine::jni {
 namespace {
@@ -36,6 +40,19 @@ struct State {
   CloudCellServices services;
   std::map<Handle, std::shared_ptr<Request>> requests;
 };
+
+constexpr std::string_view kAvatarUrl = "https://avatars.rr3.local/";
+constexpr std::string_view kLocalToken = "rr3-local-token";
+
+// the driver's picture for the driver's own id; any other player has none here
+std::optional<HttpResponse> avatar(const CloudCellServices& services, const std::string& url) {
+  auto uid = url.substr(kAvatarUrl.size());
+  if (uid.ends_with(".png")) uid.resize(uid.size() - 4);
+  if (uid != services.driverId || services.driverPicture.empty()) {
+    return HttpResponse{404, {}, {}};
+  }
+  return HttpResponse{200, {{"Content-Type", "image/png"}}, services.driverPicture};
+}
 
 Method constant(Value v) {
   return [v](Vm&, Handle, std::span<const Value>) { return v; };
@@ -106,7 +123,9 @@ void installHttp(Vm& vm, const std::shared_ptr<State>& s) {
       if (found == s->requests.end()) return Value{};
       r = found->second;
     }
-    auto response = s->services.http ? s->services.http(r->method, r->url, r->headers, r->body) : std::nullopt;
+    auto response = r->url.starts_with(kAvatarUrl) ? avatar(s->services, r->url)
+                     : s->services.http ? s->services.http(r->method, r->url, r->headers, r->body)
+                                        : std::nullopt;
     if (response) {
       v.post([&v, self, r, response] {
         if (!r->closed) deliver(v, self, *r, *response);
@@ -155,7 +174,7 @@ void installInfo(Vm& vm, const CloudCellServices& services) {
   vm.method(info, "GetVolume", "", constant(Value::of(kFullVolume)));
 }
 
-void installWorkers(Vm& vm) {
+void installWorkers(Vm& vm, const std::shared_ptr<State>& s) {
   for (const char* name : {"AndroidAccountManager", "AppPromptManager", "UserInterfaceManager", "FacebookWorker",
                            "GooglePlayWorker", "CC_Component", "Logging", "AndroidAssetManagerService"}) {
     vm.method(cls(name), "<init>", "", nothing());
@@ -167,18 +186,35 @@ void installWorkers(Vm& vm) {
   vm.method(cls("AndroidAccountManager"), "Constructor", "", nothing());
   vm.method(cls("AppPromptManager"), "DisplayRateAppDialog", "", nothing());  // no store to rate in
 
-  // Facebook: no session, every request answered on the UI thread as failed
+  // Facebook is how the game shows a player's picture (its avatar cache asks for a URL, downloads it
+  // and decodes it). With a driver picture the game sees a Facebook session for the driver, and the
+  // picture is answered at kAvatarUrl on the PC itself. Nothing goes to Facebook.
   const auto fb = cls("FacebookWorker");
+  const bool withPicture = !s->services.driverName.empty() && !s->services.driverPicture.empty();
+  const auto string = [](Vm& v, std::string_view text) -> std::uint64_t {
+    return text.empty() ? Handle{0} : v.string(std::string(text));
+  };
   for (const char* name : {"Constructor", "setAutoInitEnabled", "setAutoLogAppEventsEnabled"}) {
     vm.method(fb, name, "", nothing());
   }
-  vm.method(fb, "GetSessionValid", "", constant(Value::of(0)));
+  vm.method(fb, "GetSessionValid", "", constant(Value::of(withPicture ? 1 : 0)));
   vm.method(fb, "IsNativeAppInstalled", "", constant(Value::of(0)));
-  vm.method(fb, "GetAccessToken", "", constant(Value::handle(0)));
-  vm.method(fb, "Login", "", [fb](Vm& v, Handle self, std::span<const Value> a) {
+  vm.method(fb, "GetAccessToken", "", [withPicture, string](Vm& v, Handle, std::span<const Value>) {
+    return Value::handle(withPicture ? string(v, kLocalToken) : 0);
+  });
+  vm.method(fb, "Login", "", [fb, s, withPicture, string](Vm& v, Handle self, std::span<const Value> a) {
     auto p1 = a[2].bits;
     auto p2 = a[3].bits;
-    v.post([&v, fb, self, p1, p2] { v.callNative(fb, "LoginCallback", self, {0, 0, 0, 0, 0, p1, p2}); });
+    v.post([&v, fb, s, withPicture, string, self, p1, p2] {
+      if (withPicture) {
+        const auto& d = s->services;
+        v.callNative(fb, "LoginCallback", self,
+                     {string(v, d.driverId), string(v, d.driverName), string(v, d.driverName), string(v, " "),
+                      string(v, kLocalToken), p1, p2});
+      } else {
+        v.callNative(fb, "LoginCallback", self, {0, 0, 0, 0, 0, p1, p2});
+      }
+    });
     return Value{};
   });
   vm.method(fb, "Logout", "", [fb](Vm& v, Handle self, std::span<const Value> a) {
@@ -189,10 +225,12 @@ void installWorkers(Vm& vm) {
   });
   for (const char* name : {"PermissionCheck", "PermissionGrant"}) {
     std::string callback = std::string(name) + "Callback";
-    vm.method(fb, name, "", [fb, callback](Vm& v, Handle self, std::span<const Value> a) {
+    vm.method(fb, name, "", [fb, callback, withPicture](Vm& v, Handle self, std::span<const Value> a) {
       auto p1 = a[1].bits;
       auto p2 = a[2].bits;
-      v.post([&v, fb, callback, self, p1, p2] { v.callNative(fb, callback, self, {0, p1, p2}); });
+      v.post([&v, fb, callback, withPicture, self, p1, p2] {
+        v.callNative(fb, callback, self, {withPicture ? 1U : 0U, p1, p2});
+      });
       return Value{};
     });
   }
@@ -205,16 +243,62 @@ void installWorkers(Vm& vm) {
     });
     return Value{};
   });
+  // LoadAvatarUrl(pointer, uid, big): the URL the game then downloads
+  vm.method(fb, "LoadAvatarUrl", "", [fb](Vm& v, Handle self, std::span<const Value> a) {
+    auto ptr = a[0].bits;
+    auto url = std::string(kAvatarUrl) + v.text(a[1].bits).value_or("") + ".png";
+    v.post([&v, fb, self, ptr, url] { v.callNative(fb, "LoadAvatarUrlCallback", self, {1, v.string(url), ptr}); });
+    return Value{};
+  });
+  // DecodeAvatar(bytes, length): the downloaded picture as RGBA pixels, as Android's BitmapFactory
+  vm.method(fb, "DecodeAvatar", "", [fb](Vm& v, Handle, std::span<const Value> a) {
+    Object info{fb + "$AvatarInfo", {}, {}};
+    info.fields["nWidth"] = Value::of(0);
+    info.fields["nHeight"] = Value::of(0);
+    info.fields["nChannels"] = Value::of(4);
+    info.fields["data"] = Value::handle(0);
+    auto* o = v.object(a[0].bits);
+    auto* bytes = o == nullptr ? nullptr : std::get_if<PrimitiveArray>(&o->data);
+    if (bytes != nullptr) {
+      auto size = std::min<std::size_t>(bytes->bytes.size(), static_cast<std::size_t>(std::max(a[1].asInt(), 0)));
+      int w = 0;
+      int h = 0;
+      int channels = 0;
+      std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
+          stbi_load_from_memory(bytes->bytes.data(), static_cast<int>(size), &w, &h, &channels, 4), &stbi_image_free);
+      if (pixels) {
+        auto count = static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4;
+        info.fields["nWidth"] = Value::of(w);
+        info.fields["nHeight"] = Value::of(h);
+        info.fields["data"] = Value::handle(
+            v.make({"[B", PrimitiveArray{'B', std::vector<std::uint8_t>(pixels.get(), pixels.get() + count)}, {}}));
+      } else {
+        v.log("avatar could not be decoded");
+      }
+    }
+    return Value::handle(v.make(std::move(info)));
+  });
 
-  // Google Play: unavailable offline; the initial phase is complete and the session never changes
+  // Google Play: with the career's driver name the game sees a signed-in player of that name (instead
+  // of "Guest"), else no player; the initial phase is complete either way
   const auto gp = cls("GooglePlayWorker");
+  const bool signedIn = !s->services.driverName.empty();
   vm.method(gp, "Constructor", "", nothing());
-  for (const char* name : {"GetSessionValid", "GetSessionChanged", "GetLoginInProgress"}) {
-    vm.method(gp, name, "", constant(Value::of(0)));
-  }
+  vm.method(gp, "GetSessionValid", "", constant(Value::of(signedIn ? 1 : 0)));
+  vm.method(gp, "GetLoginInProgress", "", constant(Value::of(0)));
+  auto changed = std::make_shared<std::atomic<bool>>(signedIn);
+  vm.method(gp, "GetSessionChanged", "",
+            [changed](Vm&, Handle, std::span<const Value>) { return Value::of(changed->exchange(false) ? 1 : 0); });
   vm.method(gp, "IsInitialPhaseComplete", "", constant(Value::of(1)));
-  for (const char* name : {"GetGooglePlayName", "GetGooglePlusName", "GetGooglePlayId", "GetGooglePlusId"}) {
-    vm.method(gp, name, "", text(""));
+  for (const char* name : {"GetGooglePlayName", "GetGooglePlusName"}) {
+    vm.method(gp, name, "", [s, string](Vm& v, Handle, std::span<const Value>) {
+      return Value::handle(v.string(s->services.driverName));
+    });
+  }
+  for (const char* name : {"GetGooglePlayId", "GetGooglePlusId"}) {
+    vm.method(gp, name, "", [s, signedIn](Vm& v, Handle, std::span<const Value>) {
+      return Value::handle(v.string(signedIn ? s->services.driverId : ""));
+    });
   }
   vm.method(gp, "UnlockAchievement", "", nothing());
   vm.method(gp, "LoadFriendVector", "", [gp](Vm& v, Handle self, std::span<const Value> a) {
@@ -246,7 +330,7 @@ void installCloudCell(Vm& vm, CloudCellServices services) {
   state->services = std::move(services);
   installHttp(vm, state);
   installInfo(vm, state->services);
-  installWorkers(vm);
+  installWorkers(vm, state);
 }
 
 }  // namespace rr3::engine::jni

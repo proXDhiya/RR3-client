@@ -104,3 +104,38 @@ TEST(GameText, TheKeyboardTypesIntoTheGamesTextField) {
 
 }  // namespace
 }  // namespace rr3::engine::jni
+
+namespace rr3::engine::jni {
+namespace {
+
+TEST(Driver, TheGameSeesTheCareersDriver) {
+  Vm vm([](const std::string&) {});
+  installLanguage(vm);
+  installCloudCell(vm, {"uid", "Dhiya K", "uid", {0x89, 'P', 'N', 'G'}, {}});
+  const std::string gp = "com/firemonkeys/cloudcellapi/GooglePlayWorker";
+  const auto* valid = vm.find(gp, "GetSessionValid", "");
+  const auto* name = vm.find(gp, "GetGooglePlayName", "");
+  const auto* changed = vm.find(gp, "GetSessionChanged", "");
+  ASSERT_NE(valid, nullptr);
+  ASSERT_NE(name, nullptr);
+  ASSERT_NE(changed, nullptr);
+  EXPECT_EQ((*valid)(vm, 0, {}).asInt(), 1);
+  EXPECT_EQ(vm.text((*name)(vm, 0, {}).bits), "Dhiya K");
+  EXPECT_EQ((*changed)(vm, 0, {}).asInt(), 1) << "the game reads the player once";
+  EXPECT_EQ((*changed)(vm, 0, {}).asInt(), 0);
+  const auto* facebook = vm.find("com/firemonkeys/cloudcellapi/FacebookWorker", "GetSessionValid", "");
+  ASSERT_NE(facebook, nullptr);
+  EXPECT_EQ((*facebook)(vm, 0, {}).asInt(), 1) << "a picture shows through the game's avatar";
+}
+
+TEST(Driver, NoDriverIsAGuest) {
+  Vm vm([](const std::string&) {});
+  installLanguage(vm);
+  installCloudCell(vm, {"uid", "", "uid", {}, {}});
+  const auto* valid = vm.find("com/firemonkeys/cloudcellapi/GooglePlayWorker", "GetSessionValid", "");
+  ASSERT_NE(valid, nullptr);
+  EXPECT_EQ((*valid)(vm, 0, {}).asInt(), 0);
+}
+
+}  // namespace
+}  // namespace rr3::engine::jni

@@ -72,6 +72,11 @@ struct HttpResponse {
 // What CloudCell's Java side reaches outside the Java model.
 struct CloudCellServices {
   std::string deviceUid;
+  // the career's driver: with a name the game sees a signed-in player of that name instead of
+  // "Guest"; with a picture too (PNG) it shows it as the player's avatar. Nothing leaves the PC.
+  std::string driverName;
+  std::string driverId;
+  std::vector<std::uint8_t> driverPicture;
   // the server bridge: none when it cannot answer (the host is then unreachable for the game)
   std::function<std::optional<HttpResponse>(const std::string& method, const std::string& url,
                                             const std::vector<std::pair<std::string, std::string>>& headers,

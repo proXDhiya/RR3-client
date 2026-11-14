@@ -74,6 +74,7 @@ class Session {
 
  private:
   void keepOldProgress(bool existed);
+  std::pair<std::string, std::vector<std::uint8_t>> driver() const;
   std::filesystem::path folder_;
   gamefiles::FolderGame game_;
   std::optional<std::string> version_;

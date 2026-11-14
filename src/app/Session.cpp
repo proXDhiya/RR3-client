@@ -132,8 +132,9 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
         tokens_);
     std::cout << "server: " << server_->url << "\n";
   }
+  auto [driverName, driverPicture] = driver();
   engine::jni::installCloudCell(
-      *java_, {deviceId(profile_),
+      *java_, {deviceId(profile_), driverName, deviceId(profile_), driverPicture,
                [server = offline_, through = bridge_](
                    const std::string& method, const std::string& url, const std::vector<std::pair<std::string, std::string>>&,
                    const std::vector<std::uint8_t>& body) -> std::optional<engine::jni::HttpResponse> {
@@ -425,6 +426,21 @@ std::string Session::native(const std::string& className, std::uint64_t self, co
     vectors.push_back(std::bit_cast<std::uint32_t>(f));
   }
   return start_->callNative(*native, jni_->env(), self, integers, vectors);
+}
+
+// The career's driver (Careers, Driver in the launcher): the name, and the picture as PNG bytes.
+std::pair<std::string, std::vector<std::uint8_t>> Session::driver() const {
+  std::string name;
+  if (std::ifstream in(profile_ / "profile.json"); in) {
+    auto meta = nlohmann::json::parse(in, nullptr, false);
+    if (meta.is_object()) name = meta.value("driver", "");
+  }
+  std::vector<std::uint8_t> picture;
+  if (std::ifstream in(profile_ / "driver.png", std::ios::binary); in && !name.empty()) {
+    picture.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
+  if (!name.empty()) std::cout << "driver: " << name << (picture.empty() ? "" : " with a picture") << "\n";
+  return {name, picture};
 }
 
 // A career made before careers kept their own progress played the saves of the game data: they are
