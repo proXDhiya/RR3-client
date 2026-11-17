@@ -1,7 +1,7 @@
 // The game's timed content moved to the server's schedule, in copies of its own data: championship
 // rounds (data/championships.bin.nct, a FlatBuffer) and limited time series (the records at the end of
 // data/events.dat.nct). Every round is kept open (the game starts no event of a round past its expiry,
-// and every round of earlier years had expired), as the reference does. Times are seconds since 1970.
+// and every round of earlier years had expired). Times are seconds since 1970.
 #pragma once
 
 #include <cstdint>

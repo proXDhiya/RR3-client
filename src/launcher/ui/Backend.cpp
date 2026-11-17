@@ -49,7 +49,7 @@ QVariantMap qualityLabels() {
   return out;
 }
 
-// the settings of the game, as the launcher has always kept them
+// the game's settings and their defaults, kept in launcher.json
 QVariantMap defaults() {
   return {{"fps_cap", 60},       {"quality", "high"},   {"width", 1280},   {"height", 720},
           {"fullscreen", false}, {"vsync", false},      {"upscale", "off"}, {"volume", 100},
@@ -112,7 +112,7 @@ const QList<QPair<QString, QStringList>> kGroups{
     {"Get started", {"getting-started", "installing", "game-data"}},
     {"Use the launcher", {"playing", "careers", "playing-online", "backups", "export-import", "settings"}},
     {"Monitor", {"performance", "logs"}},
-    {"Reference", {"troubleshooting", "files-and-commands"}}};
+    {"Files and troubleshooting", {"troubleshooting", "files-and-commands"}}};
 
 QString groupOf(const QString& id) {
   for (const auto& [group, ids] : kGroups) {

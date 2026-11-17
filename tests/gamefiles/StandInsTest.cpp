@@ -1,4 +1,4 @@
-// Stand-ins for missing game files, by the reference's rule and scores.
+// Stand-ins for missing game files, by their fixed rule and scores.
 #include <gtest/gtest.h>
 
 #include <set>

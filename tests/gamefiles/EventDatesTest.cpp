@@ -1,5 +1,5 @@
-// The game's event data, decrypted with the cipher read from the player's own library, read and moved as
-// the reference does; values recorded from the reference on the same game data. Skipped without it.
+// The game's event data, decrypted with the cipher read from the player's own library, read and moved;
+// the values were recorded once from the same game data. Skipped without it.
 #include <gtest/gtest.h>
 
 #include <filesystem>
@@ -36,7 +36,7 @@ GameData load() {
   return d;
 }
 
-TEST(EventDates, SameAsTheReference) {
+TEST(EventDates, ReadsTheRecordedDates) {
   auto d = load();
   if (!d.cipher) GTEST_SKIP() << "no game data";
   auto championships = d.cipher->apply(readFile(d.depot / "data" / "championships.bin.nct"));

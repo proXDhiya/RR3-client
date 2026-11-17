@@ -46,7 +46,7 @@ FetchContent_Declare(json
   SYSTEM)
 
 
-# FreeType and HarfBuzz: the game's text, measured and drawn on the same pixels as the reference, pinned
+# FreeType and HarfBuzz: the game's text, measured and drawn on the same pixels on every PC, pinned
 set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
 set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
 set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
@@ -298,6 +298,7 @@ add_executable(rr3-client-tests
   tests/gamefiles/EventDatesTest.cpp
   tests/engine/JavaClassesTest.cpp
   tests/engine/TextTest.cpp
+  tests/engine/MemoTest.cpp
   tests/engine/NetworkTest.cpp
   tests/engine/ScanTest.cpp
   tests/offline/OfflineServerTest.cpp
@@ -328,6 +329,7 @@ add_test(NAME architecture COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/che
 add_test(NAME game-folder-ignored COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/ignored.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME launcher-pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/pages.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME launcher-help COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/help.sh ${CMAKE_SOURCE_DIR})
+add_test(NAME no-other-project COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/leftovers.sh ${CMAKE_SOURCE_DIR})
 
 # packaging: the client and its launcher, never a file of the game (the player brings their own)
 include(GNUInstallDirs)

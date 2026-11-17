@@ -29,6 +29,7 @@
 #include "app/Session.h"
 #include "engine/application/LoadGame.h"
 #include "engine/jni/classes/Classes.h"
+#include "engine/runtime/Memo.h"
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "platform/Memory.h"
@@ -221,7 +222,7 @@ class FrameRate {
   int titleFrames_ = 0;
 };
 
-// Test aid: with RR3_TAPS="seconds:x,y;..." a tap (press, held 0.6 s as the reference does) at window
+// Test aid: with RR3_TAPS="seconds:x,y;..." a tap (press, held 0.6 s, long enough for every button) at window
 // coordinates once that many seconds have passed since the first frame
 class Taps {
  public:
@@ -276,7 +277,7 @@ class Taps {
   Clock::time_point start_ = Clock::now();
 };
 
-// The keyboard as the game's gamepad, as the reference maps it (ControllerManager, what Android
+// The keyboard as the game's gamepad (ControllerManager, what Android
 // gamepads use): Left/Right or A/D steer (ramped like a stick), Up/W throttle, Down/S brake, Enter A,
 // Backspace B, Space X, Tab Y, P Start, Q/E shoulders; arrows also move through menus.
 class Controls {
@@ -579,6 +580,7 @@ void play(const std::filesystem::path& folder, bool trace) {
           break;
         case Kind::Resize:
           session.screen(event.width, event.height);
+          rr3::engine::flushTextMeasures();  // text sizes measured for the old size
           step("onViewChangedJNI", {static_cast<std::uint64_t>(session.gameSize().first),
                                     static_cast<std::uint64_t>(session.gameSize().second), kLandscape, kRotation90});
           break;

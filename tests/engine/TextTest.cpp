@@ -1,5 +1,5 @@
-// The engine's text against the reference's: metrics, ink boxes, advances and the exact pixels of
-// a drawn and a resized line, recorded from the reference with two of the game's fonts. Skipped
+// The engine's text against recorded values: metrics, ink boxes, advances and the exact pixels of
+// a drawn and a resized line, recorded once with two of the game's fonts. Skipped
 // when the game data is not in the folder (it is never in git).
 #include <gtest/gtest.h>
 
@@ -41,7 +41,7 @@ const Expected kCases[] = {
      "2d3e9602efeb9aa1dc995b089e51d645", "50d5ab5b4b8910276dc3b43037f88c00"},
 };
 
-TEST(Text, SamePixelsAsTheReference) {
+TEST(Text, SamePixelsAsRecorded) {
   auto depot = std::filesystem::path(RR3_SOURCE_DIR) / "game" / "files" / ".depot";
   if (!std::filesystem::exists(depot / kCases[0].file)) GTEST_SKIP() << "no game data";
   for (const auto& c : kCases) {

@@ -1,6 +1,6 @@
-// What the launcher's pages read and call (the same names the pages have always used): the state
-// (settings, game data, the profile in use, its logo and font from the player's own game), the careers
-// (here: profiles, one account on one server each, with the server's restore points as their backups),
+// What the launcher's pages read and call: the state (settings, game data, the career in use, its logo
+// and font from the player's own game), the careers (one account on one server each, or offline, with
+// the server's restore points as their backups),
 // the sessions and their logs, the live and system figures, the help topics, and Play and Stop.
 #pragma once
 

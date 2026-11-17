@@ -1,5 +1,5 @@
-// The game's text on FreeType and HarfBuzz: a font file at a size, measured and drawn by the rules
-// the reference's text follows, so every label lands on the same pixels. Sizes are FreeType's
+// The game's text on FreeType and HarfBuzz: a font file at a size, measured and drawn by fixed rules,
+// so every label lands on the same pixels on every PC. Sizes are FreeType's
 // nominal size in pixels; shaping applies the font's kerning and ligatures; boxes are integer ink
 // boxes from the left of the pen line and the baseline, y down.
 #pragma once
@@ -48,7 +48,7 @@ class Font {
   virtual void draw(Gray& canvas, double x, double y, std::string_view utf8) const = 0;
 };
 
-// Bicubic resampling of a coverage picture to a new size, as the reference's pictures resize.
+// Bicubic resampling of a coverage picture to a new size.
 Gray resize(const Gray& picture, int width, int height);
 
 // UTF-8 of one code point

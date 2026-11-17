@@ -88,7 +88,7 @@ Item {
                 width: parent.width
                 // topics, in groups
                 Repeater {
-                    model: page.query.trim().length >= 2 ? [] : ["Get started", "Use the launcher", "Monitor", "Reference"]
+                    model: page.query.trim().length >= 2 ? [] : ["Get started", "Use the launcher", "Monitor", "Files and troubleshooting"]
                     delegate: Column {
                         required property string modelData
                         width: navCol.width

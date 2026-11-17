@@ -1,4 +1,4 @@
-// OpenSL ES as FMOD uses it on Android, as the reference has it: an engine, an output mix and PCM audio
+// OpenSL ES as FMOD uses it on Android: an engine, an output mix and PCM audio
 // players with Android's simple buffer queue, played through the PC's sound output. An interface handle
 // is the address of a slot holding its vtable; the vtables hold the runtime's thunks. A sound thread
 // keeps about 60 ms queued and calls FMOD's buffer-queue callback for each buffer it consumes. With no
@@ -208,7 +208,7 @@ void installOpenSl(Runtime& r, platform::Memory& memory, int volume, bool mute) 
   auto guid = [&put](std::uint32_t first) {
     std::array<std::uint8_t, 16> bytes{};
     std::memcpy(bytes.data(), &first, 4);
-    bytes[4] = 0x52;  // NOLINT: a fixed tail, as the reference
+    bytes[4] = 0x52;  // NOLINT: a fixed tail
     bytes[5] = 0x52;  // NOLINT
     bytes[6] = 0x50;  // NOLINT
     bytes[7] = 0x33;  // NOLINT

@@ -1,4 +1,4 @@
-// The offline server: CloudCell's envelope as the reference reads and writes it, /time and CC_Sync.php.
+// The offline server: CloudCell's envelope as the game reads and writes it, /time and CC_Sync.php.
 #include <gtest/gtest.h>
 
 #include <filesystem>
@@ -17,18 +17,18 @@ Bytes hex(const std::string& h) {
   return out;
 }
 
-// recorded from the reference's envelope code
+// a message recorded from the game's envelope
 const std::string kMessage = "ef130000020000000ecfe6ebe81b1d20230e292c2f4aef2b5a7e414a63bc401d5542595c4b6d6476";
 const std::string kPayload = "140000000000000000000000080000000000000000000000d8290000000000000000000000000000";
 
-TEST(Envelope, ChecksumAsTheReference) {
+TEST(Envelope, ChecksumOfARecordedMessage) {
   Bytes data;
   for (int b = 200; b < 256; ++b) data.push_back(static_cast<std::uint8_t>(b));
   for (char ch : std::string("abc")) data.push_back(static_cast<std::uint8_t>(ch));
   EXPECT_EQ(checksum(data), 957369);
 }
 
-TEST(Envelope, ReadsTheReferencesMessage) {
+TEST(Envelope, ReadsARecordedMessage) {
   auto payload = unwrap(hex(kMessage));
   ASSERT_TRUE(payload);
   EXPECT_EQ(*payload, hex(kPayload));

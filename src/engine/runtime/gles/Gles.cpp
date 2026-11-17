@@ -308,7 +308,7 @@ void install(Runtime& runtime, const ProcAddress& host, bool msaa) {
     f->shape = shape(kinds);
     runtime.function(name, forwarder(f, host));
   }
-  // glGetString as the reference answers it: only the extensions it stands behind (and the driver
+  // glGetString: only the extensions it stands behind (and the driver
   // has), vertex array objects always (ES 3 core); the version of the ES 2 context the game asked for
   runtime.function("glGetString", [host, msaa](Call& c) {
     static std::mutex lock;

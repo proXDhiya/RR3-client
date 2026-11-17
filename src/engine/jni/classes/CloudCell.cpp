@@ -1,4 +1,4 @@
-// com.firemonkeys.cloudcellapi: CloudCell's Java side, as the reference answers it. HttpRequest hands
+// com.firemonkeys.cloudcellapi: CloudCell's Java side. HttpRequest hands
 // each request to the server bridge; a request the bridge cannot answer fails after 1.5 seconds, as a
 // dead host does on a real network (answering at once makes the downloader retry without pause).
 // GetInfo tells of the desktop; Facebook, Google Play and the account manager stay signed out.

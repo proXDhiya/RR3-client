@@ -1,4 +1,4 @@
-// The names the game may reach, by the reference's rule.
+// The names the game may reach: addresses, this PC, and the multiplayer master as the career's server.
 #include <gtest/gtest.h>
 
 #include "engine/runtime/libc/Network.h"

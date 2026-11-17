@@ -3,7 +3,7 @@
 // set of wheels) or was silent. Each missing file of Tracks/, vehicles/ and audio/ gets a stand-in:
 //   1. the very same file elsewhere (same MD5: tracks share buildings and bridges)
 //   2. else the most alike file of the same kind in the same area, when it is alike enough
-// The rule and its scores are the reference's, so the same files stand in.
+// The rule and its scores are fixed, so the same files stand in on every PC.
 #pragma once
 
 #include <functional>

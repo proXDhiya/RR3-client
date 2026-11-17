@@ -178,7 +178,7 @@ void installGame(Vm& vm, const Device& device) {
   vm.method("com/firemint/realracing/GoogleNativeAdManager", "Initialise", "", nothing());
   vm.method("com/firemint/realracing/GoogleNativeAdManager", "loadAd", "", nothing());
   vm.method(platform, "getTotalMemory", "", answer(Value::of(kMemoryMb)));
-  // the app's memory in bytes, as the reference: 512 MiB in use, 2 GiB free
+  // the app's memory in bytes: 512 MiB in use, 2 GiB free
   constexpr std::int64_t kAppUsed = std::int64_t{512} << 20U;
   constexpr std::int64_t kAppFree = std::int64_t{2} << 30U;
   vm.method(platform, "getAppMemoryUsage", "", answer(Value::of(kAppUsed)));

@@ -1,5 +1,5 @@
 // A profile's save: the game's progress files, packed in one block the server keeps (it never reads it).
-// Which files are progress follows the reference: everything of the game's doc folder, the career
+// Which files are progress: everything of the game's doc folder, the career
 // state files at the top of .depot, CloudCell's numbered caches, the player's liveries, and the app's
 // internal folders. Game data never goes in a save. Paths are relative to the profile, "/" separated.
 #pragma once

@@ -238,7 +238,7 @@ Weights weights(int in, int out) {
   Weights w;
   for (int o = 0; o < out; ++o) {
     double center = (o + 0.5) * scale;
-    // the reference truncates (x + 0.5) here, for the same taps
+    // truncating (x + 0.5) here gives the taps the recorded pictures were made with
     int lo = std::max(static_cast<int>(center - support + 0.5), 0);  // NOLINT(bugprone-incorrect-roundings)
     int hi = std::min(static_cast<int>(center + support + 0.5), in);  // NOLINT(bugprone-incorrect-roundings)
     std::vector<double> k;

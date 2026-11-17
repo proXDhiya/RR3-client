@@ -223,7 +223,7 @@ void installEnvironment(Vm& vm, const Services& services, const std::shared_ptr<
   vm.method("com/ea/nimble/ISynergyIdManager", "getSynergyId", "", text(""));
   vm.method("com/ea/nimble/ISynergyIdManager", "getAnonymousSynergyId", "", text(""));
   vm.superclass("com/ea/nimble/NetworkStatus", "java/lang/Enum");
-  // on Wi-Fi, as the reference: the game's asset download asks before it uses a mobile network
+  // always on Wi-Fi: the game's asset download asks before it uses a mobile network
   vm.method("com/ea/nimble/INetwork", "isNetworkWifi", "",
             [](Vm&, Handle, std::span<const Value>) { return Value::of(1); });
   vm.method("com/ea/nimble/INetwork", "getStatus", "", [](Vm& vm, Handle, std::span<const Value>) {

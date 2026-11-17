@@ -265,7 +265,7 @@ Descriptors& installFiles(Runtime& r, platform::Files& files, platform::Memory& 
   r.function("readlink", [](Call& c) { fail(c, -EINVAL); });
   r.function("link", [](Call& c) { fail(c, -EPERM); });
   r.function("symlink", [](Call& c) { fail(c, -EPERM); });
-  // statfs and statvfs: the profile's disk, as the reference tells it (ext4, 4 KiB blocks)
+  // statfs and statvfs: the career's disk, told as ext4 with 4 KiB blocks
   auto space = [&paths] {
     std::error_code error;
     auto info = std::filesystem::space(paths.folders().profile, error);

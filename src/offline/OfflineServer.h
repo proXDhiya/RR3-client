@@ -1,5 +1,5 @@
 // The game's online services answered on the player's own PC, so the game plays with no server at
-// all: what the reference's local server answers by default. /time gives the PC's clock; CC_Sync.php
+// all: the answers a server gives a new player by default. /time gives the PC's clock; CC_Sync.php
 // gives the login block and every sub-sync's answer (empty is "nothing new", achievements are kept
 // in the profile so they are confirmed once). Every other request is unreachable, as offline.
 #pragma once

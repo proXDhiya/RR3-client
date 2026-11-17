@@ -1,4 +1,4 @@
-// The game's framebuffers on a desktop GL ES 3 driver, as the reference has them:
+// The game's framebuffers on a desktop GL ES 3 driver:
 //  - GL_EXT_multisampled_render_to_texture on ES 3 core (MSAA): the game attaches a texture with
 //    glFramebufferTexture2DMultisampleEXT; a hidden multisampled framebuffer takes the drawing while the
 //    game's is bound, and is resolved into the texture when the game moves on, as a phone GPU does.

@@ -17,7 +17,7 @@ namespace {
 // getauxval types and the ARM64 features the CPU offers (Linux uapi/asm/hwcap.h)
 constexpr std::uint64_t kAtPageSize = 6;
 constexpr std::uint64_t kAtHwcap = 16;
-// as the reference: fp asimd evtstrm aes pmull sha1 sha2 crc32, no atomics (dynarmic has no LSE)
+// fp asimd evtstrm aes pmull sha1 sha2 crc32, no atomics (dynarmic has no LSE)
 constexpr std::uint64_t kHwcaps = 0xFF;
 constexpr std::uint64_t kPageSize = 4096;
 

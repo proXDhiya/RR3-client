@@ -1,4 +1,4 @@
-// Performance memo hooks, as the reference's: a game function whose answer changes with time only
+// Performance memo hooks: a game function whose answer changes with time only
 // (never within a frame) is answered from a short cache. The menus ask "is this quest over?" for
 // every quest on every frame. Each hook names a function of this exact game library, its first eight
 // bytes (checked first: another version of the game gets no hook), how many arguments make its answer,
