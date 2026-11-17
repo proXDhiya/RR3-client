@@ -132,3 +132,20 @@ TEST_F(Paths, NothingOutsideTheTwoFolders) {
 
 }  // namespace
 }  // namespace rr3::engine
+
+#include "platform/Process.h"
+
+namespace rr3::engine {
+namespace {
+
+TEST(OneGame, ACareerIsPlayedByOneGameAtATime) {
+  test::TempFolder root;
+  auto first = platform::lockFile(root.path() / "playing.lock");
+  ASSERT_NE(first, nullptr);
+  EXPECT_EQ(platform::lockFile(root.path() / "playing.lock"), nullptr) << "a second game is refused";
+  first.reset();
+  EXPECT_NE(platform::lockFile(root.path() / "playing.lock"), nullptr) << "free again once the first ends";
+}
+
+}  // namespace
+}  // namespace rr3::engine

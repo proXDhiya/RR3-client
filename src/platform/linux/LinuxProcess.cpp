@@ -1,4 +1,6 @@
 // The process and the PC through /proc.
+#include <fcntl.h>
+#include <sys/file.h>
 #include <sys/utsname.h>
 #include <unistd.h>
 
@@ -86,5 +88,30 @@ HostSummary hostSummary() {
 }
 
 int processId() { return static_cast<int>(getpid()); }
+
+namespace {
+
+class LinuxFileLock final : public FileLock {
+ public:
+  explicit LinuxFileLock(int fd) : fd_(fd) {}
+  ~LinuxFileLock() override { ::close(fd_); }
+  LinuxFileLock(const LinuxFileLock&) = delete;
+  LinuxFileLock& operator=(const LinuxFileLock&) = delete;
+
+ private:
+  int fd_;
+};
+
+}  // namespace
+
+std::unique_ptr<FileLock> lockFile(const std::filesystem::path& path) {
+  int fd = ::open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);  // NOLINT(cppcoreguidelines-pro-type-vararg)
+  if (fd < 0) return nullptr;
+  if (::flock(fd, LOCK_EX | LOCK_NB) != 0) {
+    ::close(fd);
+    return nullptr;
+  }
+  return std::make_unique<LinuxFileLock>(fd);
+}
 
 }  // namespace rr3::platform

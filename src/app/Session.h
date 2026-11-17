@@ -20,6 +20,7 @@
 #include "engine/runtime/Runtime.h"
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "bridge/ServerBridge.h"
+#include "platform/Process.h"
 #include "saves/application/SaveSync.h"
 #include "offline/OfflineServer.h"
 #include "platform/Files.h"
@@ -69,7 +70,7 @@ class Session {
 
   const engine::StartReport& report() const { return report_; }
 
-  static constexpr std::chrono::microseconds kQueueBudget{6000};  // as the reference: 6 ms a frame
+  static constexpr std::chrono::microseconds kQueueBudget{6000};  // 6 ms a frame
   static constexpr int kQueueRounds = 50;
 
  private:
@@ -78,6 +79,7 @@ class Session {
   std::filesystem::path folder_;
   gamefiles::FolderGame game_;
   std::optional<std::string> version_;
+  std::unique_ptr<platform::FileLock> lock_;  // first: held for the whole session
   std::unique_ptr<platform::Memory> memory_;
   std::unique_ptr<platform::Files> files_;
   std::filesystem::path profile_;

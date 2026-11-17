@@ -2,6 +2,8 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
+#include <memory>
 #include <string>
 
 namespace rr3::platform {
@@ -33,5 +35,13 @@ struct HostSummary {
 HostSummary hostSummary();
 
 int processId();
+
+// Holds a file locked for this process alone until released (the process ending releases it too);
+// none when another process holds it.
+class FileLock {
+ public:
+  virtual ~FileLock() = default;
+};
+std::unique_ptr<FileLock> lockFile(const std::filesystem::path& path);
 
 }  // namespace rr3::platform

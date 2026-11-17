@@ -26,6 +26,7 @@
 #include "gamefiles/infrastructure/Tweaks.h"
 #include "gamefiles/infrastructure/UnpackResources.h"
 #include "platform/Platform.h"
+#include "platform/Process.h"
 #include "saves/domain/SaveSet.h"
 
 namespace rr3::app {
@@ -73,7 +74,9 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   profile_ = platform::current()->folders().data / "profiles" / chosen;
   bool existed = std::filesystem::exists(profile_);
   std::filesystem::create_directories(profile_);
-  keepOldProgress(existed);
+  // one game at a time on a career: a second one would write over the first one's progress
+  lock_ = platform::lockFile(profile_ / "playing.lock");
+  if (lock_) keepOldProgress(existed);
   paths_ = std::make_unique<engine::AndroidPaths>(
       engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath(), quality(), saves::isProgress});
   // the chosen server (task 5 writes it at sign-in): none, the offline server answers the game
@@ -103,7 +106,7 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   engine::jni::installLanguage(*java_);
   engine::jni::installGame(*java_, {deviceId(profile_), version_.value_or("")});
   engine::jni::installCollections(*java_);
-  // rewarded videos are on, the reference's default, until the server bridge brings the setting
+  // rewarded videos are on by default, until the server bridge brings the setting
   engine::jni::Services services{deviceId(profile_), version_.value_or(""),
                                  profile_ / "internal" / "shared_prefs", true,
                                  [this](const std::string& name) -> std::optional<std::string> {
@@ -165,6 +168,10 @@ std::string Session::quality() {
 }
 
 bool Session::ready(std::string& why) const {
+  if (!lock_) {
+    why = "This career is already being played by another game. Close that game first.\n";
+    return false;
+  }
   if (version_) {
     return true;
   }
@@ -196,7 +203,7 @@ bool Session::start() {
   if (unpacked.unpacked) {
     std::cout << "base resources unpacked: " << unpacked.files << " files\n";
   }
-  // as the reference prepares every start: the settings copies, then the asset cache list
+  // what every start prepares: the settings copies, then the asset cache list
   auto depot = folder_ / "files" / ".depot";
   auto overlayDepot = profile_ / "overlay" / ".depot";
   auto tweaked = gamefiles::writeTweaks(depot, overlayDepot);
@@ -256,7 +263,7 @@ bool Session::start() {
   for (const auto& name : report_.javaLoaded) {
     std::cout << "JNI_OnLoad of " << name << " ran\n";
   }
-  // the reference's performance hooks, for this exact game library
+  // the performance memo hooks, for this exact game library
   if (report_.game.libraries.contains(std::string(kGameLibrary))) {
     for (const auto& name : engine::installMemoHooks(*runtime_, *memory_,
                                                      report_.game.libraries.at(std::string(kGameLibrary)).base,
