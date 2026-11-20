@@ -49,7 +49,7 @@ std::vector<Profile> ProfileStore::list() const {
   return out;
 }
 
-bool ProfileStore::create(const std::string& name, const std::string& server, std::string& why) {
+bool ProfileStore::create(const std::string& name, std::string& why) {
   if (!validProfileName(name)) {
     why = "a name has 1 to 32 letters, digits, '-' or '_'";
     return false;
@@ -63,16 +63,28 @@ bool ProfileStore::create(const std::string& name, const std::string& server, st
   std::filesystem::create_directories(folder, error);
   // a new career keeps only its own progress: it never takes the game data's old saves
   std::ofstream(folder / "own-progress").flush();
-  if (!server.empty()) {
-    auto address = normalServer(server);
-    if (address.empty()) {
-      why = "not a server address";
-      std::filesystem::remove_all(folder, error);
-      return false;
-    }
-    writeJson(folder / "server.json", {{"url", address}}, true);
-  }
   return true;
+}
+
+bool ProfileStore::connect(const std::string& name, const std::string& server, std::string& why) {
+  auto address = normalServer(server);
+  if (address.empty()) {
+    why = "not a server address";
+    return false;
+  }
+  std::error_code error;
+  if (!validProfileName(name) || !std::filesystem::is_directory(profiles_ / name, error)) {
+    why = "no such career";
+    return false;
+  }
+  writeJson(profiles_ / name / "server.json", {{"url", address}}, true);
+  return true;
+}
+
+void ProfileStore::disconnect(const std::string& name) {
+  if (!validProfileName(name)) return;
+  std::error_code error;
+  std::filesystem::remove(profiles_ / name / "server.json", error);
 }
 
 void ProfileStore::signIn(const std::string& name, const std::string& user, const Tokens& tokens) {

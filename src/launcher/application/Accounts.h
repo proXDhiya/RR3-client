@@ -50,6 +50,14 @@ struct Failed {
 };
 using PollResult = std::variant<Tokens, Pending, SlowDown, Failed>;
 
+// what a server says of itself before a career is connected to it
+struct ServerInfo {
+  std::string name;                   // its own name, or its host when it gives none
+  std::vector<std::string> versions;  // the APK versions it supports
+
+  bool supports(const std::string& version) const;
+};
+
 // what the browser is sent to the server's sign-in page with
 struct AuthorizeRequest {
   std::string redirect;  // http://127.0.0.1:<port>/callback
@@ -94,9 +102,8 @@ class Accounts {
                                        const std::string& refreshToken) const;
   // the refresh token revoked at the server; false when the server could not be told
   bool revoke(const Endpoints& endpoints, const std::string& refreshToken) const;
-  // the APK versions the server supports; none when it cannot be asked
-  std::optional<std::vector<std::string>> supportedVersions(const std::string& server,
-                                                            std::string& why) const;
+  // the server's name and the APK versions it supports; none when it cannot be asked
+  std::optional<ServerInfo> serverInfo(const std::string& server, std::string& why) const;
 
   static constexpr const char* kClient = "rr3-client";
   // where an RR3-server keeps its Keycloak realm

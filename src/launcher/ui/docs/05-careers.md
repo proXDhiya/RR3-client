@@ -21,10 +21,11 @@ sends its progress back when it closes.
 
 | Action | What it does |
 |---|---|
-| **New career** | A brand new career from zero. Enter a server address to play it online, or leave it empty to play offline. |
+| **New career** | A brand new career from zero. It plays offline until you connect it to a server. |
 | **Use this career** | Makes the selected career the active one. |
 | **Use and play** | Makes it active and starts the game. |
-| **Sign in** and **Sign out** | For a career on a server (see *Playing online*). |
+| **Connect to a server** | In the Server card: puts the career on a server (see *Playing online*). |
+| **Sign in**, **Sign out**, **Disconnect (play offline)** | In the Server card of a career on a server (see *Playing online*). |
 | **Rename and notes** (pencil) | Changes the name and the notes. |
 | **Duplicate** | Makes a separate copy you can play without touching the original. The copy plays offline: the account stays with the original. |
 | **Export** | Saves the career's progress as a `.rr3save` file (see *Export and import careers*). |
@@ -51,9 +52,9 @@ screen. The picture appears where the game shows players, such as leaderboards a
 
 ## Files
 
-A career's page has three tabs under its name: **Overview** (the driver), **Backups** and **Files**.
-The buttons to play, sign in, duplicate, export and delete the career are always at the top, next to
-its name.
+A career's page has three tabs under its name: **Overview** (its server and its driver), **Backups**
+and **Files**. The buttons to play, duplicate, export and delete the career are always at the top,
+next to its name.
 
 The **Files** tab is a folder browser. Click a folder to open it and a file to look inside (read
 only). The path above the list shows where you are: click a part of it, or the arrow, to go back up.

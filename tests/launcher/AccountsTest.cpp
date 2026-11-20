@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <fstream>
 #include <nlohmann/json.hpp>
 
 #include "launcher/application/Accounts.h"
@@ -227,18 +228,27 @@ TEST(Accounts, RefusedAndUnreachable) {
   ASSERT_TRUE(std::holds_alternative<Failed>(found));
   EXPECT_NE(std::get<Failed>(found).why.find("connection refused"), std::string::npos);
   std::string why;
-  EXPECT_FALSE(down.supportedVersions("http://s", why));
+  EXPECT_FALSE(down.serverInfo("http://s", why));
 }
 
-TEST(Accounts, ServerVersions) {
+TEST(Accounts, Connect) {
   Accounts accounts([](const HttpRequest& r, std::string&) {
-    EXPECT_EQ(r.url, "http://s/versions");
+    EXPECT_EQ(r.url, "http://s:8080/versions");
     return std::optional(json(200, {{"supported", {"14.0.1", "13.5.0"}}}));
   });
   std::string why;
-  auto versions = accounts.supportedVersions("http://s", why);
-  ASSERT_TRUE(versions);
-  EXPECT_EQ(*versions, (std::vector<std::string>{"14.0.1", "13.5.0"}));
+  auto info = accounts.serverInfo("http://s:8080", why);
+  ASSERT_TRUE(info);
+  EXPECT_EQ(info->name, "s:8080");
+  EXPECT_TRUE(info->supports("14.0.1"));
+  EXPECT_FALSE(info->supports("12.0.0"));
+  Accounts named([](const HttpRequest&, std::string&) {
+    return std::optional(json(200, {{"name", "Home server"}, {"supported", {"14.0.1"}}}));
+  });
+  EXPECT_EQ(named.serverInfo("https://rr3.example.org", why)->name, "Home server");
+  Accounts other([](const HttpRequest&, std::string&) { return std::optional(json(404, {{"error", "Not Found"}})); });
+  EXPECT_FALSE(other.serverInfo("http://s", why));
+  EXPECT_NE(why.find("not an RR3 server"), std::string::npos);
 }
 
 TEST(Profiles, NamesAndServers) {
@@ -255,9 +265,12 @@ TEST(Profiles, StoredWithTokensOnlyForThePlayer) {
   std::filesystem::remove_all(root);
   ProfileStore store(root / "profiles", root / "launcher.json");
   std::string why;
-  ASSERT_TRUE(store.create("home", "http://192.168.1.5:8080", why)) << why;
-  EXPECT_FALSE(store.create("home", "", why));
-  ASSERT_TRUE(store.create("offline", "", why));
+  ASSERT_TRUE(store.create("home", why)) << why;
+  EXPECT_FALSE(store.create("home", why));
+  ASSERT_TRUE(store.create("offline", why));
+  EXPECT_EQ(store.list()[0].server, "");  // a new career plays offline
+  EXPECT_FALSE(store.connect("home", "ftp://x", why));
+  ASSERT_TRUE(store.connect("home", "http://192.168.1.5:8080/", why)) << why;
   store.signIn("home", "dhiya", {"access", "refresh", "dhiya"});
   auto list = store.list();
   ASSERT_EQ(list.size(), 2U);
@@ -275,6 +288,23 @@ TEST(Profiles, StoredWithTokensOnlyForThePlayer) {
   EXPECT_EQ(store.settings().fpsCap, 144);
   EXPECT_TRUE(store.remove("offline"));
   EXPECT_EQ(store.list().size(), 1U);
+}
+
+TEST(Profiles, Disconnect) {
+  auto root = std::filesystem::temp_directory_path() / "rr3-profile-disconnect";
+  std::filesystem::remove_all(root);
+  ProfileStore store(root / "profiles", root / "launcher.json");
+  std::string why;
+  ASSERT_TRUE(store.create("home", why));
+  ASSERT_TRUE(store.connect("home", "http://s", why));
+  store.signIn("home", "driver1", {"access", "refresh", "driver1"});
+  std::ofstream(root / "profiles" / "home" / "progress.db") << "the career's save";
+  store.disconnect("home");
+  auto home = store.list().at(0);
+  EXPECT_EQ(home.server, "");
+  EXPECT_FALSE(home.signedIn);
+  EXPECT_FALSE(store.refreshToken("home"));
+  EXPECT_TRUE(std::filesystem::exists(root / "profiles" / "home" / "progress.db"));
 }
 
 }  // namespace

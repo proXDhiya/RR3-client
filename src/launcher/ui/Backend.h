@@ -58,10 +58,12 @@ class Backend final : public QObject {
   Q_INVOKABLE void importGameData(const QString& how);
   // ---- careers (profiles)
   Q_INVOKABLE void newCareer(const QString& name, const QString& notes);
-  Q_INVOKABLE void newServerCareer(const QString& name, const QString& server);
   // keep: stay signed in after the browser's session ends; create: the server's registration page
   Q_INVOKABLE void signIn(const QString& id, bool keep = false, bool create = false);
   Q_INVOKABLE void signInWithCode();
+  Q_INVOKABLE void checkServer(const QString& address);
+  Q_INVOKABLE void connectCareer(const QString& id, const QString& address, bool keep, bool create);
+  Q_INVOKABLE void disconnectCareer(const QString& id);
   Q_INVOKABLE void cancelSignIn();
   Q_INVOKABLE void signOut(const QString& id);
   Q_INVOKABLE void useCareer(const QString& id);
@@ -107,6 +109,7 @@ class Backend final : public QObject {
   void notify(const QString& kind, const QString& text);
   void gameExited(int code, const QVariant& info);
   void selectCareer(const QString& id);
+  void serverChecked(const QVariantMap& result);
 
  private:
   Places places_;
@@ -142,6 +145,7 @@ class Backend final : public QObject {
   void pollSignIn();
   void signedIn(const Tokens& tokens);
   Profile profileNamed(const QString& id) const;
+  void revokeAtServer(const std::string& server, const std::optional<std::string>& refresh, const QString& done);
   void setBusy(const QString& text);
   void launch();
   QString profileFolder(const QString& id) const;

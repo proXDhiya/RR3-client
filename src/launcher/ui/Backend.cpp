@@ -583,6 +583,7 @@ void Backend::refreshCareers() {
                                                               : QString()},
                        {"origin", p.server.empty() ? QString("offline") : QString::fromStdString(p.server)},
                        {"server", QString::fromStdString(p.server)},
+                       {"account", QString::fromStdString(p.user)},
                        {"signedIn", p.signedIn},
                        {"active", id == chosen},
                        {"size", 0},
@@ -818,7 +819,7 @@ void Backend::newCareer(const QString& name, const QString& notes) {
   std::string why;
   auto id = name.trimmed();
   id.replace(QRegularExpression("[^A-Za-z0-9_-]+"), "-");
-  if (!store_.create(id.toStdString(), "", why)) {
+  if (!store_.create(id.toStdString(), why)) {
     emit notify("error", QString::fromStdString(why));
     return;
   }
@@ -827,20 +828,6 @@ void Backend::newCareer(const QString& name, const QString& notes) {
   emit notify("ok", "Career '" + id + "' created. It plays offline until it has a server.");
   refreshCareers();
   emit selectCareer(id);
-}
-
-void Backend::newServerCareer(const QString& name, const QString& server) {
-  std::string why;
-  auto id = name.trimmed();
-  id.replace(QRegularExpression("[^A-Za-z0-9_-]+"), "-");
-  if (!store_.create(id.toStdString(), server.trimmed().toStdString(), why)) {
-    emit notify("error", QString::fromStdString(why));
-    return;
-  }
-  writeJsonFile(profileFolder(id) + "/profile.json", {{"created", QDateTime::currentDateTime().toString(Qt::ISODate)}});
-  refreshCareers();
-  emit selectCareer(id);
-  signIn(id);
 }
 
 Profile Backend::profileNamed(const QString& id) const {
@@ -979,19 +966,79 @@ void Backend::signOut(const QString& id) {
   auto refresh = store_.refreshToken(id.toStdString());
   store_.signOut(id.toStdString());
   refreshCareers();
-  if (profile.server.empty() || !refresh) {
-    emit notify("ok", "Signed out.");
+  revokeAtServer(profile.server, refresh, "Signed out.");
+}
+
+void Backend::revokeAtServer(const std::string& server, const std::optional<std::string>& refresh,
+                             const QString& done) {
+  if (server.empty() || !refresh) {
+    emit notify("ok", done);
     return;
   }
   inBackground(
-      [this, server = profile.server, token = *refresh] {
+      [this, server, token = *refresh] {
         auto endpoints = accounts_.endpoints(server);
         return std::holds_alternative<Endpoints>(endpoints) && accounts_.revoke(std::get<Endpoints>(endpoints), token);
       },
-      [this](bool revoked) {
+      [this, done](bool revoked) {
         emit notify(revoked ? "ok" : "info",
-                    revoked ? "Signed out." : "Signed out here. The server could not be told: its sign-in ends on its own.");
+                    revoked ? done : done + " The server could not be told: its sign-in ends on its own.");
       });
+}
+
+// what the server at this address says of itself: its name and whether it runs this game version
+void Backend::checkServer(const QString& address) {
+  auto server = normalServer(address.trimmed().toStdString());
+  if (server.empty()) {
+    emit serverChecked({{"address", address}, {"ok", false}, {"why", "Not a server address. Example: https://rr3.example.org"}});
+    return;
+  }
+  auto version = state_.toMap().value("gameVersion").toString();
+  inBackground(
+      [this, server] {
+        std::string why;
+        auto info = accounts_.serverInfo(server, why);
+        return std::make_pair(info, why);
+      },
+      [this, address, server, version](const std::pair<std::optional<ServerInfo>, std::string>& result) {
+        const auto& [info, why] = result;
+        if (!info) {
+          emit serverChecked({{"address", address},
+                              {"ok", false},
+                              {"why", "The server cannot be used: " + QString::fromStdString(why) + "."}});
+          return;
+        }
+        QStringList versions;
+        for (const auto& v : info->versions) versions.append(QString::fromStdString(v));
+        emit serverChecked({{"address", address},
+                            {"server", QString::fromStdString(server)},
+                            {"ok", true},
+                            {"name", QString::fromStdString(info->name)},
+                            {"version", version},
+                            {"supported", info->supports(version.toStdString())},
+                            {"versions", versions.join(", ")}});
+      });
+}
+
+// the career on the server from now on, then the sign-in (or the account made) in the browser
+void Backend::connectCareer(const QString& id, const QString& address, bool keep, bool create) {
+  std::string why;
+  if (!store_.connect(id.toStdString(), address.trimmed().toStdString(), why)) {
+    emit notify("error", QString::fromStdString(why));
+    return;
+  }
+  refreshCareers();
+  signIn(id, keep, create);
+}
+
+// the career plays offline again: its saves stay, the server's sign-in is ended
+void Backend::disconnectCareer(const QString& id) {
+  if (signInProfile_ == id) cancelSignIn();
+  auto profile = profileNamed(id);
+  auto refresh = store_.refreshToken(id.toStdString());
+  store_.disconnect(id.toStdString());
+  refreshCareers();
+  revokeAtServer(profile.server, refresh, "'" + id + "' plays offline now. Its saves are kept.");
 }
 
 void Backend::useCareer(const QString& id) {
@@ -1186,7 +1233,7 @@ void Backend::importCareer() {
   id.replace(QRegularExpression("[^A-Za-z0-9_-]+"), "-");
   while (QDir(profileFolder(id)).exists()) id += "-2";
   std::string why;
-  store_.create(id.toStdString(), "", why);
+  store_.create(id.toStdString(), why);
   for (const auto& [rel, content] : *files) {
     auto path = profileFolder(id) + "/" + QString::fromStdString(rel);
     QDir().mkpath(QFileInfo(path).absolutePath());

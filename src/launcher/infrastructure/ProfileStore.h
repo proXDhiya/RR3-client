@@ -17,7 +17,12 @@ class ProfileStore {
   ProfileStore(std::filesystem::path profiles, std::filesystem::path settingsFile);
 
   std::vector<Profile> list() const;
-  bool create(const std::string& name, const std::string& server, std::string& why);
+  // a new career plays offline
+  bool create(const std::string& name, std::string& why);
+  // the career on a server from now on (its address checked); its saves stay
+  bool connect(const std::string& name, const std::string& server, std::string& why);
+  // the career plays offline again: its server, account and token forgotten, its saves kept
+  void disconnect(const std::string& name);
   void signIn(const std::string& name, const std::string& user, const Tokens& tokens);
   void signOut(const std::string& name);
   std::optional<std::string> refreshToken(const std::string& name) const;

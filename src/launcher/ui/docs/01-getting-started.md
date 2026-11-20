@@ -21,8 +21,8 @@ monitoring and logs around it.
 2. Open **RR3 Client** from your applications menu.
 3. If the launcher says the game data is missing, open **Settings**, go to **Game files** and choose
    **Import from folder** or **Import from .zip** (see *Game data*).
-4. Open **Careers**, press **New career** and give it a name. Leave the server address empty to play
-   offline, or enter one to play online.
+4. Open **Careers**, press **New career** and give it a name. It plays offline. To play online,
+   press **Connect to a server** in its Server card (see *Playing online*).
 5. Press **Play** on Home.
 
 ## Find your way around

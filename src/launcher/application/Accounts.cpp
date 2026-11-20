@@ -1,5 +1,6 @@
 #include "launcher/application/Accounts.h"
 
+#include <algorithm>
 #include <nlohmann/json.hpp>
 
 #include "bridge/Jwt.h"
@@ -268,20 +269,26 @@ bool Accounts::revoke(const Endpoints& endpoints, const std::string& refreshToke
   return reply && reply->status == kOk;
 }
 
-std::optional<std::vector<std::string>> Accounts::supportedVersions(const std::string& server,
-                                                                    std::string& why) const {
+bool ServerInfo::supports(const std::string& version) const {
+  return std::find(versions.begin(), versions.end(), version) != versions.end();
+}
+
+std::optional<ServerInfo> Accounts::serverInfo(const std::string& server, std::string& why) const {
   platform::HttpRequest request;
   request.url = server + "/versions";
   auto reply = http_(request, why);
   if (!reply) return std::nullopt;
   auto data = jsonOf(*reply);
   if (reply->status != kOk || !data.contains("supported") || !data["supported"].is_array()) {
-    why = "the server did not say which versions it supports";
+    why = "this is not an RR3 server: it does not say which game versions it supports";
     return std::nullopt;
   }
-  std::vector<std::string> out;
+  ServerInfo out;
+  out.name =
+      data.contains("name") && data["name"].is_string() ? data["name"].get<std::string>() : "";
+  if (out.name.empty()) out.name = server.substr(server.find("://") + 3);
   for (const auto& v : data["supported"]) {
-    if (v.is_string()) out.push_back(v.get<std::string>());
+    if (v.is_string()) out.versions.push_back(v.get<std::string>());
   }
   return out;
 }

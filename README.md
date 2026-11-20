@@ -56,8 +56,8 @@ It prints the APK version when the data is complete (exit code 0), or names each
 `--trace` lists every system call the game makes, for diagnostics.
 
 The launcher (`./out/linux/rr3-launcher`) is the player's way in: choose the game data folder in
-Settings, add a profile with a server address (or none, to play offline), sign in in your browser,
-then Play. Keys in the game: arrows or WASD drive, Enter and Backspace confirm and go back, P pauses,
+Settings, add a career (it plays offline), connect it to a server and sign in in your browser to play
+online, then Play. Keys in the game: arrows or WASD drive, Enter and Backspace confirm and go back, P pauses,
 Escape is the Android back key.
 
 ## Package

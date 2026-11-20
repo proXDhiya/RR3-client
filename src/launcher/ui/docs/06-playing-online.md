@@ -5,11 +5,20 @@ a server, from whoever runs it.
 
 ## Connect a career to a server
 
-1. Open **Careers** and press **New career**.
-2. Give it a name, and enter the server's address, for example `https://rr3.example.org`.
-3. Press **Create and use**.
+A new career plays offline. To put it on a server:
 
-The career is on that server from now on. A career made without an address plays offline.
+1. Open **Careers**, select the career and press **Connect to a server** in its Server card.
+2. Enter the server's address, for example `https://rr3.example.org`, and press **Check the server**.
+3. The launcher shows the server's name and whether it runs your version of Real Racing 3. A server
+   that does not run it cannot be used.
+4. Press **Sign in**, or **Create account** if you have no account on that server yet.
+
+The career keeps its saves when it is connected. From then on the server keeps its save.
+
+## Play offline again
+
+Press **Disconnect (play offline)** in the Server card. The career plays offline again and keeps
+its saves on this PC. The server keeps its own copy.
 
 ## Sign in
 
@@ -30,8 +39,9 @@ open that page on any device, sign in and confirm the code.
 
 ## Create an account
 
-You make your account on the server's page, never in the launcher. When the sign-in page opens, choose
-to create an account there, then come back to the launcher as above.
+You make your account on the server's page, never in the launcher. Press **Create account** when you
+connect the career: the server's page to create an account opens in your browser. Afterwards you come
+back to the launcher signed in, as above.
 
 ## Sign out
 

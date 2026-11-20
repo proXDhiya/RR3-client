@@ -65,10 +65,10 @@ Item {
         title: "Careers"
         subtitle: "Each career is a separate save game. The active one is used when you press Play."
         Btn { text: "Import"; icon: "upload"; available: !page.locked; tip: "Add a career from an exported .zip"; onClicked: backend.importCareer() }
-        Btn { text: "New career"; icon: "plus"; kind: "primary"; available: !page.locked; tip: page.lockReason
+        Btn { objectName: "newCareerBtn"; text: "New career"; icon: "plus"; kind: "primary"; available: !page.locked; tip: page.lockReason
               onClicked: { dlg.mode = "new"; dlg.title = "Start a new career"
-                           dlg.message = "Real Racing 3 from zero. Your current career is saved first and stays in the list."
-                           dlg.withName = true; dlg.withNotes = true; dlg.withServer = true; dlg.name = "New Career"; dlg.notes = ""; dlg.server = ""
+                           dlg.message = "Real Racing 3 from zero. It plays offline: you can connect it to a server later. Your current career is saved first and stays in the list."
+                           dlg.withName = true; dlg.withNotes = true; dlg.name = "New Career"; dlg.notes = ""
                            dlg.confirmText = "Create and use"; dlg.confirmKind = "primary"; dlg.open() } }
     }
 
@@ -144,29 +144,6 @@ Item {
                 Text { visible: !page.editing; width: parent.width; wrapMode: Text.WordWrap
                        text: det.c && det.c.notes ? det.c.notes : "No notes."; color: det.c && det.c.notes ? Theme.text : Theme.dim
                        font.family: Theme.body; font.pixelSize: 14 }
-                Rectangle {                         // the sign-in waiting for the player's browser, or for a code
-                    readonly property string code: ((backend.state || {}).signInCode) || ""
-                    readonly property bool waiting: !!(backend.state || {}).signInWaiting
-                    visible: code !== "" || waiting
-                    width: parent.width; height: 74; radius: Theme.radius
-                    color: Theme.accentSoft; border.color: Theme.accent
-                    Column {
-                        x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 4
-                        width: parent.width - 32 - signInActions.width
-                        Text { text: parent.parent.waiting ? "Sign in on the page that opened in your browser." : "Confirm the sign-in in your browser with this code:"
-                               color: Theme.text; font.family: Theme.body; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight }
-                        Text { visible: !parent.parent.waiting; text: parent.parent.code; color: Theme.accentText; font.family: Theme.mono; font.pixelSize: 22; font.weight: Font.Bold; font.letterSpacing: 3 }
-                        Text { visible: parent.parent.waiting; text: "The launcher waits up to 5 minutes."; color: Theme.muted; font.family: Theme.body; font.pixelSize: 12 }
-                    }
-                    Row {
-                        id: signInActions
-                        anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                        Btn { visible: parent.parent.waiting; text: "Use a code instead"; icon: "key"; small: true; kind: "ghost"
-                              tip: "No browser on this PC: confirm the sign-in from another device"; onClicked: backend.signInWithCode() }
-                        Btn { visible: !parent.parent.waiting; text: "Open the page"; icon: "globe"; small: true; onClicked: Qt.openUrlExternally((backend.state || {}).signInUrl) }
-                        Btn { text: "Cancel"; small: true; kind: "ghost"; onClicked: backend.cancelSignIn() }
-                    }
-                }
                 Flow {
                     width: parent.width; spacing: 10
                     Repeater {
@@ -195,16 +172,6 @@ Item {
                           tip: page.lockReason; onClicked: backend.useAndPlay(det.c.id) }
                     Btn { visible: !!det.c && det.c.active && !page.running; text: "Play"; icon: "play"; kind: "primary"; available: backend.busy === ""
                           onClicked: backend.play() }
-                    Btn { visible: !!det.c && !!det.c.server; text: det.c && det.c.signedIn ? "Sign out" : "Sign in"; icon: "account"
-                          kind: det.c && det.c.signedIn ? "ghost" : "primary"; available: backend.busy === ""
-                          tip: det.c ? det.c.server : ""
-                          onClicked: det.c.signedIn ? backend.signOut(det.c.id) : backend.signIn(det.c.id, keepSignedIn.checked) }
-                    Row {
-                        visible: !!det.c && !!det.c.server && !det.c.signedIn
-                        spacing: 8; height: 34
-                        Toggle { id: keepSignedIn; checked: true; anchors.verticalCenter: parent.verticalCenter }
-                        Text { text: "Keep me signed in"; color: Theme.muted; font.family: Theme.body; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
-                    }
                     Btn { text: "Duplicate"; icon: "copy"; kind: "ghost"; available: !page.locked; tip: page.lockReason || "A separate copy you can play without touching this one"
                           onClicked: backend.duplicateCareer(det.c.id) }
                     Btn { text: "Export"; icon: "download"; kind: "ghost"; available: backend.busy === ""; tip: "Save as a .zip you can import later or on another PC"
@@ -224,6 +191,76 @@ Item {
                     { value: "backups", label: "Backups  " + page.backups.length },
                     { value: "files", label: "Files  " + page.files.length }]
             value: page.tab; onPicked: (v) => page.tab = v
+        }
+
+        Card {                                           // the server: offline, or connected and signed in
+            visible: page.tab === "overview"
+            width: det.width
+            height: srvCol.implicitHeight + 40
+            Column {
+                id: srvCol
+                objectName: "serverCard"
+                width: parent.width; spacing: 14
+                readonly property bool online: !!det.c && !!det.c.server
+                CardHead { icon: "globe"; title: "Server"; width: parent.width }
+                Text { visible: !srvCol.online; width: parent.width; wrapMode: Text.WordWrap
+                       text: "This career plays offline. Connect it to a server to keep its save there, play the server's events and race online."
+                       color: Theme.muted; font.family: Theme.body; font.pixelSize: 14 }
+                Column {
+                    visible: srvCol.online
+                    width: parent.width; spacing: 6
+                    Text { text: det.c ? det.c.server : ""; color: Theme.text; font.family: Theme.mono; font.pixelSize: 15; width: parent.width; elide: Text.ElideMiddle }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; font.family: Theme.body; font.pixelSize: 14
+                           text: !det.c ? "" : det.c.signedIn ? "Signed in as " + (det.c.account || det.c.id) + "."
+                                                              : "Not signed in: the game plays offline until you sign in."
+                           color: det.c && det.c.signedIn ? Theme.green : Theme.muted }
+                }
+                    Rectangle {                         // the sign-in waiting for the player's browser, or for a code
+                        readonly property string code: ((backend.state || {}).signInCode) || ""
+                        readonly property bool waiting: !!(backend.state || {}).signInWaiting
+                        visible: code !== "" || waiting
+                        width: parent.width; height: 74; radius: Theme.radius
+                        color: Theme.accentSoft; border.color: Theme.accent
+                        Column {
+                            x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                            width: parent.width - 32 - signInActions.width
+                            Text { text: parent.parent.waiting ? "Sign in on the page that opened in your browser." : "Confirm the sign-in in your browser with this code:"
+                                   color: Theme.text; font.family: Theme.body; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight }
+                            Text { visible: !parent.parent.waiting; text: parent.parent.code; color: Theme.accentText; font.family: Theme.mono; font.pixelSize: 22; font.weight: Font.Bold; font.letterSpacing: 3 }
+                            Text { visible: parent.parent.waiting; text: "The launcher waits up to 5 minutes."; color: Theme.muted; font.family: Theme.body; font.pixelSize: 12 }
+                        }
+                        Row {
+                            id: signInActions
+                            anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                            Btn { visible: parent.parent.waiting; text: "Use a code instead"; icon: "key"; small: true; kind: "ghost"
+                                  tip: "No browser on this PC: confirm the sign-in from another device"; onClicked: backend.signInWithCode() }
+                            Btn { visible: !parent.parent.waiting; text: "Open the page"; icon: "globe"; small: true; onClicked: Qt.openUrlExternally((backend.state || {}).signInUrl) }
+                            Btn { text: "Cancel"; small: true; kind: "ghost"; onClicked: backend.cancelSignIn() }
+                        }
+                    }
+                Flow {
+                    width: parent.width; spacing: 10
+                    Btn { visible: !srvCol.online; objectName: "connectBtn"; text: "Connect to a server"; icon: "globe"; kind: "primary"
+                          available: !page.locked; tip: page.lockReason
+                          onClicked: { connectDlg.server = ""; connectDlg.check = null; connectDlg.checking = false; connectDlg.open() } }
+                    Btn { visible: srvCol.online && !!det.c && !det.c.signedIn; text: "Sign in"; icon: "account"; kind: "primary"
+                          available: backend.busy === ""; tip: det.c ? det.c.server : ""
+                          onClicked: backend.signIn(det.c.id, keepSignedIn.checked) }
+                    Row {
+                        visible: srvCol.online && !!det.c && !det.c.signedIn
+                        spacing: 8; height: 34
+                        Toggle { id: keepSignedIn; checked: true; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: "Keep me signed in"; color: Theme.muted; font.family: Theme.body; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    Btn { visible: srvCol.online && !!det.c && det.c.signedIn; text: "Sign out"; icon: "account"; kind: "ghost"
+                          available: backend.busy === ""; onClicked: backend.signOut(det.c.id) }
+                    Btn { visible: srvCol.online; objectName: "disconnectBtn"; text: "Disconnect (play offline)"; icon: "x"; kind: "ghost"; available: !page.locked
+                          tip: page.lockReason || "The career plays offline again. Its saves are kept."
+                          onClicked: { dlg.mode = "disconnect"; dlg.title = "Play '" + det.c.name + "' offline?"
+                                       dlg.message = "The career leaves " + det.c.server + " and plays offline. Its saves stay on this PC, and the server keeps its own copy."
+                                       dlg.withName = false; dlg.withNotes = false; dlg.confirmText = "Disconnect"; dlg.confirmKind = "primary"; dlg.open() } }
+                }
+            }
         }
 
         Card {                                           // the driver: name and picture the game shows
@@ -467,12 +504,55 @@ Item {
     }
 
     FileViewerDialog { id: viewer }
+    ModalDialog {                                       // connect the career to a server: check it, then sign in
+        id: connectDlg
+        objectName: "connectDialog"
+        property var check: null                        // what the server said of itself
+        property bool checking: false
+        readonly property bool ready: !!check && check.ok && check.supported && check.address === server
+        title: "Connect " + (page.sel ? "'" + page.sel.name + "'" : "") + " to a server"
+        message: "Type the server's address, from whoever runs it. The career keeps its saves."
+        withServer: true
+        confirmText: "Sign in"; altText: "Create account"
+        confirmAvailable: ready; altAvailable: ready
+        onServerChanged: if (check && check.address !== server) check = null
+        onServerAccepted: { if (server.trim() !== "") { checking = true; backend.checkServer(server) } }
+        onConfirmed: backend.connectCareer(page.sel.id, server, keepConnected.checked, false)
+        onAlt: backend.connectCareer(page.sel.id, server, keepConnected.checked, true)
+        Btn { objectName: "checkServerBtn"; text: connectDlg.checking ? "Checking…" : "Check the server"; icon: "refresh"; small: true
+              available: !connectDlg.checking && connectDlg.server.trim() !== ""
+              onClicked: { connectDlg.checking = true; backend.checkServer(connectDlg.server) } }
+        Row {
+            visible: !!connectDlg.check
+            width: parent.width; spacing: 10
+            Icon { id: checkIcon; size: 18; anchors.verticalCenter: parent.verticalCenter
+                   name: connectDlg.ready ? "check" : "alert"; color: connectDlg.ready ? Theme.green : Theme.red }
+            Text {
+                width: parent.width - checkIcon.width - 10; wrapMode: Text.WordWrap
+                font.family: Theme.body; font.pixelSize: 14; color: connectDlg.ready ? Theme.text : Theme.red
+                text: { const c = connectDlg.check
+                        if (!c) return ""
+                        if (!c.ok) return c.why
+                        if (!c.supported) return c.name + " does not run Real Racing 3 " + c.version + ". It runs " + (c.versions || "no version") + "."
+                        return c.name + " runs Real Racing 3 " + c.version + ". Sign in, or create your account on its page." }
+            }
+        }
+        Row {
+            spacing: 8; height: 30
+            Toggle { id: keepConnected; checked: true; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "Keep me signed in"; color: Theme.muted; font.family: Theme.body; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+        }
+    }
+    Connections {
+        target: backend
+        function onServerChecked(result) { connectDlg.checking = false; connectDlg.check = result }
+    }
     ModalDialog {
         id: dlg
         property string mode
         onConfirmed: {
-            if (mode === "new" && server.trim() !== "") backend.newServerCareer(name, server)
-            else if (mode === "new") backend.newCareer(name, notes)
+            if (mode === "new") backend.newCareer(name, notes)
+            else if (mode === "disconnect" && page.sel) backend.disconnectCareer(page.sel.id)
             else if (mode === "backup" && page.sel) backend.backupCareer(page.sel.id, notes)
             else if (mode === "restore" && page.sel && page.pendingBackup) backend.restoreBackup(page.sel.id, page.pendingBackup.id)
             else if (mode === "deleteBackup" && page.sel && page.pendingBackup) backend.deleteBackup(page.sel.id, page.pendingBackup.id)

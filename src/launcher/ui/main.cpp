@@ -71,10 +71,29 @@ int main(int argc, char** argv) {
       window->requestActivate();
     });
   } else {
-    // test aid: RR3_LAUNCHER_SHOT=<file.png>[,page] saves the window (a page by name) after a moment, then quits
+    // test aid: RR3_LAUNCHER_SHOT=<file.png>[,page[,step...]] saves the window (a page by name) after a
+    // moment, then quits. A step is click:<objectName> or set:<objectName>.<property>=<value>, one
+    // every 700 ms, so a dialog can be opened and filled before the picture.
     auto parts = shot.split(',');
     if (parts.size() > 1) window->setProperty("page", parts[1]);
-    QTimer::singleShot(3000, window, [window, file = parts[0]] {
+    constexpr int kStepMs = 700;
+    int at = 1500;
+    for (const auto& step : parts.mid(2)) {
+      QTimer::singleShot(at, window, [window, step] {
+        auto colon = step.indexOf(':');
+        auto what = step.mid(colon + 1);
+        auto name = what.section('.', 0, 0).section('=', 0, 0);
+        auto* item = window->findChild<QObject*>(name);
+        if (item == nullptr) return;
+        if (step.startsWith("click:")) QMetaObject::invokeMethod(item, "clicked");
+        if (step.startsWith("set:")) {
+          auto assignment = what.section('.', 1);
+          item->setProperty(assignment.section('=', 0, 0).toUtf8().constData(), assignment.section('=', 1));
+        }
+      });
+      at += kStepMs;
+    }
+    QTimer::singleShot(std::max(3000, at + 1500), window, [window, file = parts[0]] {
       window->grabWindow().save(file);
       QCoreApplication::quit();
     });
