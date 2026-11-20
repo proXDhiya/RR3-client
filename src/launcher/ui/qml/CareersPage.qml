@@ -144,19 +144,26 @@ Item {
                 Text { visible: !page.editing; width: parent.width; wrapMode: Text.WordWrap
                        text: det.c && det.c.notes ? det.c.notes : "No notes."; color: det.c && det.c.notes ? Theme.text : Theme.dim
                        font.family: Theme.body; font.pixelSize: 14 }
-                Rectangle {                         // the sign-in waiting for the player's browser
+                Rectangle {                         // the sign-in waiting for the player's browser, or for a code
                     readonly property string code: ((backend.state || {}).signInCode) || ""
-                    visible: code !== ""
+                    readonly property bool waiting: !!(backend.state || {}).signInWaiting
+                    visible: code !== "" || waiting
                     width: parent.width; height: 74; radius: Theme.radius
                     color: Theme.accentSoft; border.color: Theme.accent
                     Column {
                         x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 4
-                        Text { text: "Confirm the sign-in in your browser with this code:"; color: Theme.text; font.family: Theme.body; font.pixelSize: 13 }
-                        Text { text: parent.parent.code; color: Theme.accentText; font.family: Theme.mono; font.pixelSize: 22; font.weight: Font.Bold; font.letterSpacing: 3 }
+                        width: parent.width - 32 - signInActions.width
+                        Text { text: parent.parent.waiting ? "Sign in on the page that opened in your browser." : "Confirm the sign-in in your browser with this code:"
+                               color: Theme.text; font.family: Theme.body; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight }
+                        Text { visible: !parent.parent.waiting; text: parent.parent.code; color: Theme.accentText; font.family: Theme.mono; font.pixelSize: 22; font.weight: Font.Bold; font.letterSpacing: 3 }
+                        Text { visible: parent.parent.waiting; text: "The launcher waits up to 5 minutes."; color: Theme.muted; font.family: Theme.body; font.pixelSize: 12 }
                     }
                     Row {
+                        id: signInActions
                         anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                        Btn { text: "Open the page"; icon: "globe"; small: true; onClicked: Qt.openUrlExternally((backend.state || {}).signInUrl) }
+                        Btn { visible: parent.parent.waiting; text: "Use a code instead"; icon: "key"; small: true; kind: "ghost"
+                              tip: "No browser on this PC: confirm the sign-in from another device"; onClicked: backend.signInWithCode() }
+                        Btn { visible: !parent.parent.waiting; text: "Open the page"; icon: "globe"; small: true; onClicked: Qt.openUrlExternally((backend.state || {}).signInUrl) }
                         Btn { text: "Cancel"; small: true; kind: "ghost"; onClicked: backend.cancelSignIn() }
                     }
                 }
@@ -191,7 +198,13 @@ Item {
                     Btn { visible: !!det.c && !!det.c.server; text: det.c && det.c.signedIn ? "Sign out" : "Sign in"; icon: "account"
                           kind: det.c && det.c.signedIn ? "ghost" : "primary"; available: backend.busy === ""
                           tip: det.c ? det.c.server : ""
-                          onClicked: det.c.signedIn ? backend.signOut(det.c.id) : backend.signIn(det.c.id) }
+                          onClicked: det.c.signedIn ? backend.signOut(det.c.id) : backend.signIn(det.c.id, keepSignedIn.checked) }
+                    Row {
+                        visible: !!det.c && !!det.c.server && !det.c.signedIn
+                        spacing: 8; height: 34
+                        Toggle { id: keepSignedIn; checked: true; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: "Keep me signed in"; color: Theme.muted; font.family: Theme.body; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                    }
                     Btn { text: "Duplicate"; icon: "copy"; kind: "ghost"; available: !page.locked; tip: page.lockReason || "A separate copy you can play without touching this one"
                           onClicked: backend.duplicateCareer(det.c.id) }
                     Btn { text: "Export"; icon: "download"; kind: "ghost"; available: backend.busy === ""; tip: "Save as a .zip you can import later or on another PC"

@@ -30,6 +30,7 @@
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "platform/Http.h"
+#include "platform/Loopback.h"
 #include "platform/Process.h"
 #include "saves/application/SaveSync.h"
 #include "saves/domain/SaveSet.h"
@@ -38,6 +39,8 @@ namespace rr3::launcher {
 namespace {
 
 constexpr const char* kVersion = "0.1.0";
+// how long the browser sign-in waits for the player
+constexpr auto kBrowserTime = std::chrono::minutes(5);
 const QStringList kQuality{"low", "medium", "high", "ultra"};
 const QMap<QString, QString> kQualityProfiles{
     {"low", "AndroidLow"}, {"medium", "AndroidMid"}, {"high", "AndroidHigh"}, {"ultra", "AndroidXtraHigh"}};
@@ -536,6 +539,7 @@ void Backend::refreshState() {
                        {"fontDisplay", fileUrl(depot + "EurostileLTStd-BoldEx2.otf")},
                        {"fontDisplayLight", fileUrl(depot + "EurostileLTStd-Ex2.otf")},
                        {"qualityLabels", qualityLabels()},
+                       {"signInWaiting", signInWaiting_},
                        {"signInCode", signInCode_},
                        {"signInUrl", signInUrl_}};
   emit stateChanged();
@@ -693,7 +697,12 @@ void Backend::play() {
     return;
   }
   setBusy("Signing in");
-  inBackground([this, server = profile.server, token = *refresh] { return accounts_.refresh(server, token); },
+  inBackground(
+      [this, server = profile.server, token = *refresh]() -> std::variant<Tokens, Failed> {
+        auto endpoints = accounts_.endpoints(server);
+        if (const auto* failed = std::get_if<Failed>(&endpoints)) return *failed;
+        return accounts_.refresh(std::get<Endpoints>(endpoints), token);
+      },
                [this, chosen, user = profile.user](const std::variant<Tokens, Failed>& result) {
                  setBusy("");
                  if (const auto* tokens = std::get_if<Tokens>(&result)) {
@@ -834,21 +843,79 @@ void Backend::newServerCareer(const QString& name, const QString& server) {
   signIn(id);
 }
 
-void Backend::signIn(const QString& id) {
-  Profile profile;
+Profile Backend::profileNamed(const QString& id) const {
   for (const auto& p : store_.list()) {
-    if (QString::fromStdString(p.name) == id) profile = p;
+    if (QString::fromStdString(p.name) == id) return p;
   }
+  return {};
+}
+
+// the sign-in in the player's browser, back to a listener on this PC; the device code without a browser
+void Backend::signIn(const QString& id, bool keep, bool create) {
+  auto profile = profileNamed(id);
   if (profile.server.empty()) {
     emit notify("error", "This career plays offline: it has no server to sign in to.");
     return;
   }
+  cancelSignIn();
+  auto attempt = ++signInAttempt_;
   signInProfile_ = id;
+  signInKeep_ = keep;
   setBusy("Signing in");
-  inBackground([this, server = profile.server] { return accounts_.startSignIn(server); },
-               [this](const std::variant<DeviceCode, Failed>& result) {
+  inBackground([this, server = profile.server] { return accounts_.endpoints(server); },
+               [this, attempt, keep, create](const std::variant<Endpoints, Failed>& result) {
+                 if (attempt != signInAttempt_) return;
                  if (const auto* failed = std::get_if<Failed>(&result)) {
                    setBusy("");
+                   emit notify("error", QString::fromStdString(failed->why));
+                   return;
+                 }
+                 signInEndpoints_ = std::get<Endpoints>(result);
+                 std::string why;
+                 std::shared_ptr<platform::Loopback> listener = platform::loopback(why);
+                 if (!listener) {
+                   signInWithCode();
+                   return;
+                 }
+                 auto browser = Accounts::browserSignIn(signInEndpoints_, listener->port(), keep, create);
+                 if (!QDesktopServices::openUrl(QUrl::fromEncoded(QByteArray::fromStdString(browser.url)))) {
+                   signInWithCode();
+                   return;
+                 }
+                 listener_ = listener;
+                 signInWaiting_ = true;
+                 refreshState();
+                 emit notify("info", create ? "Create your account in your browser." : "Sign in in your browser.");
+                 inBackground(
+                     [this, browser, listener] { return accounts_.finishBrowserSignIn(browser, *listener, kBrowserTime); },
+                     [this, attempt](const std::variant<Tokens, Failed>& done) {
+                       if (attempt != signInAttempt_) return;
+                       if (const auto* tokens = std::get_if<Tokens>(&done)) {
+                         signedIn(*tokens);
+                       } else {
+                         cancelSignIn();
+                         emit notify("error", QString::fromStdString(std::get<Failed>(done).why));
+                       }
+                     });
+               });
+}
+
+// the device flow with PKCE: a code the player confirms on the server's page, from any device
+void Backend::signInWithCode() {
+  if (signInProfile_.isEmpty() || signInEndpoints_.token.empty()) return;
+  if (listener_) listener_->cancel();
+  listener_.reset();
+  signInWaiting_ = false;
+  auto attempt = signInAttempt_;
+  devicePkce_ = newPkce();
+  setBusy("Signing in");
+  inBackground([this, endpoints = signInEndpoints_, pkce = devicePkce_, keep = signInKeep_] {
+                 return accounts_.startSignIn(endpoints, pkce, keep);
+               },
+               [this, attempt](const std::variant<DeviceCode, Failed>& result) {
+                 if (attempt != signInAttempt_) return;
+                 if (const auto* failed = std::get_if<Failed>(&result)) {
+                   cancelSignIn();
                    emit notify("error", QString::fromStdString(failed->why));
                    return;
                  }
@@ -857,14 +924,17 @@ void Backend::signIn(const QString& id) {
                  signInCode_ = QString::fromStdString(code.userCode);
                  signInUrl_ = QString::fromStdString(code.verificationUrl);
                  refreshState();
-                 emit notify("info", "Confirm the sign-in in your browser. The code is " + signInCode_ + ".");
-                 QDesktopServices::openUrl(QUrl(signInUrl_));
+                 emit notify("info", "Open " + signInUrl_ + " on any device and confirm the code " + signInCode_ + ".");
                  poll_.start(std::max(code.interval, 1) * 1000);
                });
 }
 
 void Backend::cancelSignIn() {
+  ++signInAttempt_;
   poll_.stop();
+  if (listener_) listener_->cancel();
+  listener_.reset();
+  signInWaiting_ = false;
   deviceCode_.clear();
   signInCode_.clear();
   signInUrl_.clear();
@@ -872,20 +942,26 @@ void Backend::cancelSignIn() {
   refreshState();
 }
 
+void Backend::signedIn(const Tokens& tokens) {
+  auto id = signInProfile_;
+  auto user = tokens.user.empty() ? id.toStdString() : tokens.user;
+  store_.signIn(id.toStdString(), user, tokens);
+  cancelSignIn();
+  emit notify("ok", "Signed in as " + QString::fromStdString(user) + ".");
+  refreshCareers();
+}
+
 void Backend::pollSignIn() {
   if (deviceCode_.empty()) return;
-  Profile profile;
-  for (const auto& p : store_.list()) {
-    if (QString::fromStdString(p.name) == signInProfile_) profile = p;
-  }
   poll_.stop();
-  inBackground([this, server = profile.server, code = deviceCode_] { return accounts_.poll(server, code); },
-               [this](const PollResult& result) {
+  auto attempt = signInAttempt_;
+  inBackground([this, endpoints = signInEndpoints_, code = deviceCode_, pkce = devicePkce_] {
+                 return accounts_.poll(endpoints, code, pkce);
+               },
+               [this, attempt](const PollResult& result) {
+                 if (attempt != signInAttempt_) return;
                  if (const auto* tokens = std::get_if<Tokens>(&result)) {
-                   store_.signIn(signInProfile_.toStdString(), signInProfile_.toStdString(), *tokens);
-                   cancelSignIn();
-                   emit notify("ok", "Signed in.");
-                   refreshCareers();
+                   signedIn(*tokens);
                    return;
                  }
                  if (const auto* failed = std::get_if<Failed>(&result)) {
@@ -897,10 +973,25 @@ void Backend::pollSignIn() {
                });
 }
 
+// the refresh token revoked at the server, then forgotten here
 void Backend::signOut(const QString& id) {
+  auto profile = profileNamed(id);
+  auto refresh = store_.refreshToken(id.toStdString());
   store_.signOut(id.toStdString());
-  emit notify("ok", "Signed out.");
   refreshCareers();
+  if (profile.server.empty() || !refresh) {
+    emit notify("ok", "Signed out.");
+    return;
+  }
+  inBackground(
+      [this, server = profile.server, token = *refresh] {
+        auto endpoints = accounts_.endpoints(server);
+        return std::holds_alternative<Endpoints>(endpoints) && accounts_.revoke(std::get<Endpoints>(endpoints), token);
+      },
+      [this](bool revoked) {
+        emit notify(revoked ? "ok" : "info",
+                    revoked ? "Signed out." : "Signed out here. The server could not be told: its sign-in ends on its own.");
+      });
 }
 
 void Backend::useCareer(const QString& id) {

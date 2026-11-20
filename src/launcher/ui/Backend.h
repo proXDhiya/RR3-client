@@ -16,6 +16,7 @@
 
 #include "launcher/application/Accounts.h"
 #include "launcher/infrastructure/ProfileStore.h"
+#include "platform/Loopback.h"
 
 namespace rr3::launcher {
 
@@ -58,7 +59,9 @@ class Backend final : public QObject {
   // ---- careers (profiles)
   Q_INVOKABLE void newCareer(const QString& name, const QString& notes);
   Q_INVOKABLE void newServerCareer(const QString& name, const QString& server);
-  Q_INVOKABLE void signIn(const QString& id);
+  // keep: stay signed in after the browser's session ends; create: the server's registration page
+  Q_INVOKABLE void signIn(const QString& id, bool keep = false, bool create = false);
+  Q_INVOKABLE void signInWithCode();
   Q_INVOKABLE void cancelSignIn();
   Q_INVOKABLE void signOut(const QString& id);
   Q_INVOKABLE void useCareer(const QString& id);
@@ -118,6 +121,12 @@ class Backend final : public QObject {
   double lastBusy_ = 0, lastTotal_ = 0;
   qint64 liveStamp_ = 0;
   QString signInProfile_;
+  int signInAttempt_ = 0;  // a newer sign-in or a cancel makes the answers of the older one stale
+  bool signInKeep_ = false;
+  bool signInWaiting_ = false;  // the browser sign-in is open
+  Endpoints signInEndpoints_;
+  std::shared_ptr<platform::Loopback> listener_;
+  Pkce devicePkce_;
   std::string deviceCode_;
   QString signInCode_, signInUrl_;
   QString iconFile_;
@@ -131,6 +140,8 @@ class Backend final : public QObject {
   void onTick();
   void onSystemTick();
   void pollSignIn();
+  void signedIn(const Tokens& tokens);
+  Profile profileNamed(const QString& id) const;
   void setBusy(const QString& text);
   void launch();
   QString profileFolder(const QString& id) const;

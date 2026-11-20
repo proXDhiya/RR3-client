@@ -56,6 +56,25 @@ std::string deviceId(const std::filesystem::path& profile) {
   return id;
 }
 
+// a renewed refresh token written over the old one in server.json, whole or not at all
+void keepRefreshToken(const std::filesystem::path& file, const std::string& refresh) {
+  std::ifstream in(file);
+  auto saved = nlohmann::json::parse(in, nullptr, false);
+  if (!saved.is_object()) return;
+  saved["refresh"] = refresh;
+  auto temporary = file;
+  temporary += ".tmp";
+  {
+    std::ofstream out(temporary);
+    out << saved.dump(1);
+    if (!out.flush()) return;
+  }
+  std::error_code error;
+  std::filesystem::permissions(temporary, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+                               std::filesystem::perm_options::replace, error);
+  std::filesystem::rename(temporary, file, error);
+}
+
 }  // namespace
 
 Session::Session(const std::filesystem::path& gameFolder, bool trace)
@@ -123,8 +142,9 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
         return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
       });
   if (server_) {
-    tokens_ = std::make_shared<bridge::TokenSource>(server_->url, server_->token, server_->refresh, &platform::http,
-                                                    profile_ / "server.json");
+    tokens_ = std::make_shared<bridge::TokenSource>(
+        server_->url, server_->token, server_->refresh, &platform::http,
+        [file = profile_ / "server.json"](const std::string& refresh) { keepRefreshToken(file, refresh); });
     saves_ = std::make_unique<saves::SaveSync>(
         profile_,
         saves::SaveServer{server_->url, server_->apkVersion, server_->token,

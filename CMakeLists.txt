@@ -102,6 +102,7 @@ add_library(rr3-platform STATIC
   src/platform/linux/LinuxPlatform.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxFiles.cpp
   src/platform/linux/LinuxNetwork.cpp
   src/platform/linux/BeastHttp.cpp
+  src/platform/linux/AsioLoopback.cpp
   src/platform/linux/LinuxProcess.cpp)
 target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
 target_link_libraries(rr3-platform PRIVATE Boost::boost OpenSSL::SSL OpenSSL::Crypto)
@@ -201,17 +202,17 @@ target_include_directories(rr3-diagnostics PUBLIC src)
 target_link_libraries(rr3-diagnostics PUBLIC rr3-platform PRIVATE nlohmann_json::nlohmann_json)
 
 # bridge: the game's online calls to the chosen RR3-server
-add_library(rr3-bridge STATIC src/bridge/ServerBridge.cpp src/bridge/TokenSource.cpp)
+add_library(rr3-bridge STATIC src/bridge/ServerBridge.cpp src/bridge/TokenSource.cpp src/bridge/Jwt.cpp)
 target_compile_options(rr3-bridge PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-bridge PUBLIC src)
 target_link_libraries(rr3-bridge PUBLIC rr3-offline rr3-platform PRIVATE nlohmann_json::nlohmann_json)
 
 # launcher: the native desktop app (Qt Quick) that chooses a server, signs in and plays
 add_library(rr3-launcher-core STATIC src/launcher/domain/Profile.cpp src/launcher/application/Accounts.cpp
-  src/launcher/infrastructure/ProfileStore.cpp)
+  src/launcher/application/Pkce.cpp src/launcher/infrastructure/ProfileStore.cpp)
 target_compile_options(rr3-launcher-core PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-launcher-core PUBLIC src)
-target_link_libraries(rr3-launcher-core PUBLIC rr3-platform PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(rr3-launcher-core PUBLIC rr3-platform rr3-bridge PRIVATE OpenSSL::Crypto nlohmann_json::nlohmann_json)
 
 find_package(Qt6 6.4 COMPONENTS Quick QuickControls2 Widgets Network OPTIONAL_COMPONENTS)
 if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND AND Qt6Widgets_FOUND AND Qt6Network_FOUND)
@@ -307,7 +308,8 @@ add_executable(rr3-client-tests
   tests/bridge/ServerBridgeTest.cpp
   tests/saves/SaveSyncTest.cpp
   tests/diagnostics/SessionLogTest.cpp
-  tests/launcher/AccountsTest.cpp)
+  tests/launcher/AccountsTest.cpp
+  tests/platform/LoopbackTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE

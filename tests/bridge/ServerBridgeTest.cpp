@@ -102,6 +102,10 @@ TEST(ServerBridge, ExpiredTokenRenewedOnceThenSentAgain) {
                                              [] { return 0.0; });
   std::vector<std::string> sent;
   auto http = [&sent](const rr3::platform::HttpRequest& r, std::string&) -> std::optional<rr3::platform::HttpReply> {
+    if (r.url.ends_with("/.well-known/openid-configuration")) {
+      std::string body = R"({"token_endpoint":"http://s/auth/realms/rr3/protocol/openid-connect/token"})";
+      return rr3::platform::HttpReply{200, {}, std::vector<std::uint8_t>(body.begin(), body.end())};
+    }
     if (r.url.ends_with("/openid-connect/token")) {
       std::string body = R"({"access_token":"new","refresh_token":"r2"})";
       return rr3::platform::HttpReply{200, {}, std::vector<std::uint8_t>(body.begin(), body.end())};
@@ -111,13 +115,40 @@ TEST(ServerBridge, ExpiredTokenRenewedOnceThenSentAgain) {
     }
     return rr3::platform::HttpReply{sent.back() == "Bearer new" ? 200 : 401, {}, {}};
   };
-  auto tokens = std::make_shared<rr3::bridge::TokenSource>("http://s", "old", "r1", http);
+  // a refresh token issued by http://s/auth/realms/rr3: {"iss":"http://s/auth/realms/rr3"}
+  auto tokens = std::make_shared<rr3::bridge::TokenSource>(
+      "http://s", "old", "e30.eyJpc3MiOiJodHRwOi8vcy9hdXRoL3JlYWxtcy9ycjMifQ.x", http);
   rr3::bridge::ServerBridge bridge({"http://s", "14.0.1", "old", "r1"}, http, offline, [](const std::string&) {}, tokens);
   auto reply = bridge.handle("POST", "https://0037-connect.cloudcell.com:443/time", {});
   ASSERT_TRUE(reply);
   EXPECT_EQ(sent, (std::vector<std::string>{"Bearer old", "Bearer new"}));
   EXPECT_TRUE(bridge.online());
   EXPECT_EQ(tokens->access(), "new");
+}
+
+TEST(TokenSource, RenewedRefreshTokenKeptAndIssuerChecked) {
+  std::vector<std::string> urls;
+  auto http = [&urls](const rr3::platform::HttpRequest& r, std::string&) -> std::optional<rr3::platform::HttpReply> {
+    urls.push_back(r.url);
+    std::string body = r.url.ends_with("/openid-configuration")
+                           ? R"({"token_endpoint":"http://s/auth/realms/rr3/protocol/openid-connect/token"})"
+                           : R"({"access_token":"new","refresh_token":"r2"})";
+    return rr3::platform::HttpReply{200, {}, std::vector<std::uint8_t>(body.begin(), body.end())};
+  };
+  std::vector<std::string> kept;
+  // {"iss":"http://s/auth/realms/rr3"}
+  rr3::bridge::TokenSource tokens("http://s", "", "e30.eyJpc3MiOiJodHRwOi8vcy9hdXRoL3JlYWxtcy9ycjMifQ.x", http,
+                                  [&kept](const std::string& refresh) { kept.push_back(refresh); });
+  ASSERT_TRUE(tokens.renew());
+  EXPECT_EQ(tokens.access(), "new");
+  EXPECT_EQ(kept, (std::vector<std::string>{"r2"}));
+  EXPECT_EQ(urls, (std::vector<std::string>{"http://s/auth/realms/rr3/.well-known/openid-configuration",
+                                            "http://s/auth/realms/rr3/protocol/openid-connect/token"}));
+  // a token of another server's issuer ({"iss":"http://evil/realms/x"}) is never sent anywhere
+  urls.clear();
+  rr3::bridge::TokenSource foreign("http://s", "", "e30.eyJpc3MiOiJodHRwOi8vZXZpbC9yZWFsbXMveCJ9.x", http);
+  EXPECT_FALSE(foreign.renew());
+  EXPECT_TRUE(urls.empty());
 }
 
 }  // namespace
