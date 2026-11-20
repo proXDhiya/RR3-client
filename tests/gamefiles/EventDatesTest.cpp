@@ -1,5 +1,5 @@
-// The game's event data, decrypted with the cipher read from the player's own library, read and moved;
-// the values were recorded once from the same game data. Skipped without it.
+// The game's event data, decrypted with the cipher read from the player's own library, read and
+// moved; the values were recorded once from the same game data. Skipped without it.
 #include <gtest/gtest.h>
 
 #include <filesystem>
@@ -61,7 +61,7 @@ TEST(EventDates, MovedToTheSchedule) {
   if (!d.cipher) GTEST_SKIP() << "no game data";
   auto championships = d.cipher->apply(readFile(d.depot / "data" / "championships.bin.nct"));
   constexpr std::int64_t kNow = 1764547200;  // 2025-12-01
-  auto moved = moveRounds(championships, {{"2025_ROUND_03", {kNow, kNow + 7 * 86400}}}, kNow);
+  auto moved = moveRounds(championships, {{"2025_ROUND_03", Change{kNow, 7.0, {}}}}, kNow);
   ASSERT_EQ(moved, std::vector<std::string>{"2025_ROUND_03"});
   for (const auto& r : championshipRounds(championships)) {
     if (r.expiry != 0) {  // 0: no expiry field, the round never expires
@@ -73,7 +73,8 @@ TEST(EventDates, MovedToTheSchedule) {
     }
   }
   auto events = d.cipher->apply(readFile(d.depot / "data" / "events.dat.nct"));
-  EXPECT_EQ(moveSeries(events, {{1596U, {kNow, kNow + 86400}}}), std::vector<std::uint32_t>{1596U});
+  EXPECT_EQ(moveSeries(events, {{1596U, Change{kNow, 1.0, {}}}}),
+            std::vector<std::uint32_t>{1596U});
   EXPECT_EQ(limitedSeries(events).back().start, static_cast<std::uint32_t>(kNow));
   // the cipher both ways
   EXPECT_EQ(d.cipher->apply(d.cipher->apply(events)), events);
@@ -140,7 +141,8 @@ TEST(EventOverlay, OfflineEveryRoundStaysOpen) {
   rr3::gamefiles::FolderGame game(std::filesystem::path(RR3_SOURCE_DIR) / "game");
   auto library = game.apkEntry("lib/arm64-v8a/libRealRacing3.so");
   constexpr std::int64_t kNow = 1764547200;
-  auto report = rr3::gamefiles::writeEventOverlay(d.depot, overlay, *library, rr3::gamefiles::Schedule{}, kNow);
+  auto report = rr3::gamefiles::writeEventOverlay(d.depot, overlay, *library,
+                                                  rr3::gamefiles::Schedule{}, kNow);
   EXPECT_TRUE(report.error.empty()) << report.error;
   auto copy = d.cipher->apply(readFile(overlay / "data" / "championships.bin.nct"));
   auto rounds = championshipRounds(copy);
@@ -151,6 +153,64 @@ TEST(EventOverlay, OfflineEveryRoundStaysOpen) {
     }
   }
   std::filesystem::remove_all(overlay);
+}
+
+}  // namespace
+
+namespace {
+
+// the copies made for one game clock, checked against values recorded once from the same game data
+struct Written {
+  rr3::gamefiles::OverlayReport report;
+  std::string championships, events, layouts;
+};
+
+Written writeFor(const rr3::gamefiles::Schedule& schedule, std::int64_t now) {
+  auto d = load();
+  auto overlay = std::filesystem::temp_directory_path() / "rr3-event-overlay-recorded";
+  std::filesystem::remove_all(overlay);
+  rr3::gamefiles::FolderGame game(std::filesystem::path(RR3_SOURCE_DIR) / "game");
+  auto library = game.apkEntry("lib/arm64-v8a/libRealRacing3.so");
+  Written w{
+      rr3::gamefiles::writeEventOverlay(d.depot, overlay, *library, schedule, now), {}, {}, {}};
+  w.championships = md5Hex(d.cipher->apply(readFile(overlay / "data" / "championships.bin.nct")));
+  w.events = md5Hex(d.cipher->apply(readFile(overlay / "data" / "events.dat.nct")));
+  w.layouts = md5Hex(d.cipher->apply(readFile(overlay / "data" / "lud.dat.nct")));
+  std::filesystem::remove_all(overlay);
+  return w;
+}
+
+constexpr std::int64_t kClock = 1796000000;  // 2026-11-29
+
+TEST(EventOverlay, OfflineTheRoundOfTheFourWeeksAndTheWeeklyTimeTrial) {
+  if (!load().cipher) GTEST_SKIP() << "no game data";
+  auto w = writeFor({}, kClock);
+  ASSERT_TRUE(w.report.written) << w.report.error;
+  ASSERT_FALSE(w.report.rounds.empty());
+  EXPECT_EQ(w.report.rounds.front(), "2021_ROUND_3") << "the round of the four weeks";
+  EXPECT_EQ(w.report.rounds.size(), 37U) << "and every round after it";
+  EXPECT_EQ(w.report.series, std::vector<std::uint32_t>{1005U})
+      << "the weekly time trial of the week";
+  EXPECT_EQ(w.championships, "9ef04560977402b416fb79fe4e0c6b7d");
+  EXPECT_EQ(w.events, "e80b12fa4337a9c3d0379cf6721b6f5d");
+  EXPECT_EQ(w.layouts, "5cf8b4d304629c83a7f9e9abbb609dce");
+  EXPECT_EQ(w.report.cars, 54) << "retired cars back";
+  EXPECT_EQ(w.report.screens, 0) << "no old series runs";
+}
+
+TEST(EventOverlay, OldSeriesGetCardsScreensAndOpenGates) {
+  if (!load().cipher) GTEST_SKIP() << "no game data";
+  rr3::gamefiles::Schedule schedule;
+  // Samsung 2 (a 2016 screen folder), the Formula E time trial competition (server gated), a NASCAR
+  // one
+  for (std::uint32_t stream : {165U, 213U, 284U})
+    schedule.series[stream] = {kClock - 60, kClock - 60 + (7 * rr3::gamefiles::kDay)};
+  auto w = writeFor(schedule, kClock);
+  ASSERT_TRUE(w.report.written) << w.report.error;
+  EXPECT_EQ(w.report.series, (std::vector<std::uint32_t>{165U, 213U, 284U, 1005U}));
+  EXPECT_EQ(w.championships, "6726ec7e4fc78e4fa0b90d979f6f8d9c");
+  EXPECT_EQ(w.events, "0fd02280a9e3a6a427ea5e1f37a719a0");
+  EXPECT_EQ(w.report.screens, 52);
 }
 
 }  // namespace

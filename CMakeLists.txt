@@ -120,6 +120,7 @@ add_library(rr3-gamefiles STATIC
   src/gamefiles/domain/GameCheck.cpp
   src/gamefiles/domain/StandIns.cpp
   src/gamefiles/domain/EventDates.cpp
+  src/gamefiles/domain/EventArt.cpp
   src/gamefiles/application/CheckGame.cpp
   src/gamefiles/infrastructure/ZipArchive.cpp
   src/gamefiles/infrastructure/BinaryXml.cpp
@@ -296,6 +297,7 @@ add_executable(rr3-client-tests
   tests/gamefiles/PrepareTest.cpp
   tests/gamefiles/StandInsTest.cpp
   tests/gamefiles/EventDatesTest.cpp
+  tests/gamefiles/EventRepairsTest.cpp
   tests/engine/JavaClassesTest.cpp
   tests/engine/TextTest.cpp
   tests/engine/MemoTest.cpp

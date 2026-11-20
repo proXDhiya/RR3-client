@@ -217,8 +217,8 @@ bool Session::start() {
   if (!cache.error.empty()) {
     std::cout << "asset cache list: " << cache.error << "\n";
   }
-  // copies of the game's event data with every round kept open: on the server's dates for a
-  // server's career, on the game's own dates offline
+  // copies of the game's event data: the round of the four weeks, the later rounds and the weekly
+  // time trial running, every round open, old series repaired; a server's schedule comes first
   {
     gamefiles::Schedule schedule;
     if (server_) {
@@ -242,7 +242,8 @@ bool Session::start() {
                                                schedule, now);
     if (events.written) {
       std::cout << "events: " << events.rounds.size() << " rounds and " << events.series.size()
-                << " series on the server's dates, every round open\n";
+                << " series running, every round open, " << events.pictures << " series pictures, " << events.cars
+                << " retired cars, " << events.screens << " old screens\n";
     }
     if (!events.error.empty()) std::cout << "events: " << events.error << "\n";
   }
