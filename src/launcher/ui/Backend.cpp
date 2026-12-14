@@ -39,7 +39,7 @@
 namespace rr3::launcher {
 namespace {
 
-constexpr const char* kVersion = "0.1.0";
+constexpr const char* kVersion = RR3_VERSION;
 // how long the browser sign-in waits for the player
 constexpr auto kBrowserTime = std::chrono::minutes(5);
 const QStringList kQuality{"low", "medium", "high", "ultra"};

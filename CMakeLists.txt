@@ -289,6 +289,7 @@ if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND AND Qt6Widgets_FOUND AND Qt6Networ
     src/launcher/ui/docs/13-files-and-commands.md
     RESOURCE_PREFIX /)
   target_compile_options(rr3-launcher PRIVATE ${RR3_WARNINGS})
+  target_compile_definitions(rr3-launcher PRIVATE RR3_VERSION="${PROJECT_VERSION}")
   target_link_libraries(rr3-launcher PRIVATE rr3-launcher-core rr3-gamefiles rr3-saves rr3-platform Qt6::Quick Qt6::QuickControls2
     Qt6::Widgets Qt6::Network nlohmann_json::nlohmann_json)
 else()
@@ -297,6 +298,7 @@ endif()
 
 add_executable(rr3-client src/app/main.cpp src/app/Session.cpp)
 target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
+target_compile_definitions(rr3-client PRIVATE RR3_VERSION="${PROJECT_VERSION}")
 target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge rr3-saves rr3-diagnostics nlohmann_json::nlohmann_json)
 
 enable_testing()
@@ -351,6 +353,13 @@ add_test(NAME game-folder-ignored COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architect
 add_test(NAME launcher-pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/pages.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME launcher-help COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/help.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME launcher-settings COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/settings.sh ${CMAKE_SOURCE_DIR})
+add_test(NAME client-version COMMAND rr3-client --version)
+set_tests_properties(client-version PROPERTIES PASS_REGULAR_EXPRESSION "^rr3-client ${PROJECT_VERSION}\n$")
+if(TARGET rr3-launcher)
+  add_test(NAME launcher-version COMMAND rr3-launcher --version)
+  set_tests_properties(launcher-version PROPERTIES PASS_REGULAR_EXPRESSION "^rr3-launcher ${PROJECT_VERSION}\n$")
+endif()
+add_test(NAME repository-files COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/repository.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME no-other-project COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/leftovers.sh ${CMAKE_SOURCE_DIR})
 
 # packaging: the client and its launcher, never a file of the game (the player brings their own)
@@ -361,6 +370,7 @@ if(TARGET rr3-launcher)
   install(FILES packaging/rr3-launcher.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT client)
   install(FILES packaging/rr3-launcher.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
           COMPONENT client)
+  install(FILES packaging/rr3-launcher.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo COMPONENT client)
 endif()
 # only the client's own files (the fetched libraries' install rules stay out)
 set(CPACK_INSTALL_CMAKE_PROJECTS "${CMAKE_BINARY_DIR};rr3-client;client;/")

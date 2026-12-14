@@ -41,7 +41,8 @@
 namespace {
 
 constexpr std::string_view kUsage =
-    "usage: rr3-client check-game|load-game|start-game|play [--trace] [--width W --height H] [--fullscreen] [folder]\n";
+    "usage: rr3-client check-game|load-game|start-game|play [--trace] [--width W --height H] [--fullscreen] [folder]\n"
+    "       rr3-client --version\n";
 
 int checkGame(const std::filesystem::path& folder) {
   rr3::gamefiles::FolderGame game(folder);
@@ -682,6 +683,10 @@ void play(const std::filesystem::path& folder, bool trace) {
 int main(int argc, char** argv) {
   std::span<char*> all(argv, static_cast<std::size_t>(argc));
   std::vector<std::string_view> args(all.begin(), all.end());
+  if (args.size() == 2 && args[1] == "--version") {
+    std::cout << "rr3-client " << RR3_VERSION << "\n";
+    return 0;
+  }
   for (std::size_t i = 1; i < args.size(); ++i) playArguments.emplace_back(args[i]);
   bool trace = std::erase(args, std::string_view("--trace")) > 0;
 #ifdef RR3_WINDOW

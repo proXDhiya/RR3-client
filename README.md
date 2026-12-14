@@ -1,7 +1,9 @@
 # RR3-client
 
 The client of the Real Racing 3 restoration. Players install it, sign in to an RR3-server and play.
-[TASKS.md](TASKS.md) lists the work and its status.
+[TASKS.md](TASKS.md) lists the work and its status. [CONTRIBUTING.md](CONTRIBUTING.md) says how to
+send a change, [SECURITY.md](SECURITY.md) how to report a vulnerability and [CHANGELOG.md](CHANGELOG.md)
+what each release holds.
 
 ## Build
 
@@ -56,6 +58,7 @@ It prints the APK version when the data is complete (exit code 0), or names each
 ```
 
 `--trace` lists every system call the game makes, for diagnostics.
+`--version` prints the version of `rr3-client` or `rr3-launcher`.
 
 The launcher (`./out/linux/rr3-launcher`) is the player's way in: choose the game data folder in
 Settings, add a career (it plays offline), connect it to a server and sign in in your browser to play
@@ -69,5 +72,12 @@ cd out/linux && cpack          # rr3-client-<version>-linux-x86_64.deb and .tar.
 sudo apt install ./rr3-client-*.deb
 ```
 
-The package holds the client, the launcher, its menu entry and icon, never a file of the game: each
-player brings their own copy (see Game data).
+The package holds the client, the launcher, its menu entry, icon and AppStream metainfo, never a file of
+the game: each player brings their own copy (see Game data).
+
+## Continuous integration and releases
+
+GitHub Actions builds and tests every push to `main` and every pull request (`.github/workflows/ci.yml`).
+A pushed tag `vX.Y.Z` matching the version in `CMakeLists.txt` builds, tests and packages the client,
+checks that the `.deb` holds no game file and publishes it with its `CHANGELOG.md` section
+(`.github/workflows/release.yml`).

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>rr3-launcher</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <name>RR3 Client</name>
+  <summary>Play your own copy of Real Racing 3 offline or on a restoration server</summary>
+  <description>
+    <p>
+      The client of the Real Racing 3 restoration. It runs the player's own copy of the game in a desktop
+      window, keeps careers that play offline or on an RR3-server, and signs in through the browser.
+    </p>
+    <p>
+      The package holds no file of the game: each player brings their own copy.
+    </p>
+  </description>
+  <launchable type="desktop-id">rr3-launcher.desktop</launchable>
+  <provides>
+    <binary>rr3-launcher</binary>
+    <binary>rr3-client</binary>
+  </provides>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-05"/>
+  </releases>
+</component>

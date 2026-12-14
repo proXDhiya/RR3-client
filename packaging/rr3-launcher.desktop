@@ -5,4 +5,4 @@ Comment=Choose a server, sign in and play
 Exec=rr3-launcher
 Icon=rr3-launcher
 Terminal=false
-Categories=Game;RacingGame;
+Categories=Game;SportsGame;

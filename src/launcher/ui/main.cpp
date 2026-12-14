@@ -10,11 +10,17 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
+#include <cstring>
+#include <iostream>
 
 #include "launcher/ui/Backend.h"
 #include "platform/Platform.h"
 
 int main(int argc, char** argv) {
+  if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    std::cout << "rr3-launcher " << RR3_VERSION << "\n";
+    return 0;
+  }
   QApplication app(argc, argv);  // QApplication (not QGuiApplication): native file dialogs
   QApplication::setApplicationName("RR3 Launcher");
   QApplication::setOrganizationName("rr3");
