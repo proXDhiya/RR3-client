@@ -350,6 +350,7 @@ add_test(NAME architecture COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/che
 add_test(NAME game-folder-ignored COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/ignored.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME launcher-pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/pages.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME launcher-help COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/help.sh ${CMAKE_SOURCE_DIR})
+add_test(NAME launcher-settings COMMAND sh ${CMAKE_SOURCE_DIR}/tests/launcher/settings.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME no-other-project COMMAND sh ${CMAKE_SOURCE_DIR}/tests/architecture/leftovers.sh ${CMAKE_SOURCE_DIR})
 
 # packaging: the client and its launcher, never a file of the game (the player brings their own)

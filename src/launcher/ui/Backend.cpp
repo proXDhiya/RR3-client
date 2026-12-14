@@ -58,7 +58,7 @@ QVariantMap defaults() {
   return {{"fps_cap", 60},       {"quality", "high"},   {"width", 1280},   {"height", 720},
           {"fullscreen", false}, {"vsync", false},      {"upscale", "off"}, {"volume", 100},
           {"muted", false},      {"fps_in_title", true}, {"log_level", "INFO"}, {"keep_sessions", 30},
-          {"appearance", "system"}};
+          {"appearance", "system"}, {"msaa", true}};
 }
 
 QVariantMap validated(QVariantMap s) {
@@ -731,6 +731,7 @@ void Backend::launch() {
   env.insert("RR3_VSYNC", s["vsync"].toBool() ? "1" : "0");
   env.insert("RR3_TITLE_FPS", s["fps_in_title"].toBool() ? "1" : "0");
   env.insert("RR3_UPSCALE", s["upscale"].toString());
+  env.insert("RR3_MSAA", s["msaa"].toBool() ? "1" : "0");
   env.insert("RR3_SESSIONS_KEPT", QString::number(s["keep_sessions"].toInt()));
   if (s["muted"].toBool()) env.insert("RR3_MUTE", "1");
   QStringList args{"play", "--width", QString::number(s["width"].toInt()), "--height", QString::number(s["height"].toInt())};

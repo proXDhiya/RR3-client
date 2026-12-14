@@ -156,6 +156,14 @@ Item {
             }
 
             Section {
+                icon: "sparkle"; title: "Anti-aliasing"; subtitle: "Smooth edges"
+                SettingRow {
+                    label: "MSAA"; hint: "4x multisample anti-aliasing, used by the Ultra profile. Off is faster on a weak graphics card."
+                    Toggle { objectName: "msaaToggle"; anchors.verticalCenter: parent.verticalCenter; checked: page.draft.msaa !== false; onToggled: (c) => page.set("msaa", c) }
+                }
+            }
+
+            Section {
                 icon: "display"; title: "Display"; subtitle: "How the game window opens"
                 SettingRow {
                     label: "Display mode"; hint: "Fullscreen uses your screen's resolution. F11 switches while playing."
@@ -224,6 +232,38 @@ Item {
                         model: [{ value: 10, label: "10" }, { value: 30, label: "30" }, { value: 100, label: "100" }]
                         value: page.draft.keep_sessions; onPicked: (v) => page.set("keep_sessions", v) }
                 }
+            }
+
+            Section {
+                id: controls
+                objectName: "controlsSection"
+                icon: "gamepad"; title: "Controls"; subtitle: "Keyboard and gamepad in the game"
+                readonly property var keyboard: [["Left and Right, or A and D", "Steer"], ["Up or W", "Throttle"], ["Down or S", "Brake"],
+                    ["Arrow keys", "Move in menus"], ["Enter", "Confirm"], ["Backspace", "Back"], ["Space, Tab", "Gamepad X, Y"],
+                    ["Q, E", "Left and right bumpers"], ["P", "Pause"], ["Esc", "The phone's back button"],
+                    ["Mouse", "Touch the screen"], ["F11", "Fullscreen on or off"]]
+                readonly property var gamepad: [["Left stick", "Steer"], ["Right trigger", "Throttle"], ["Left trigger", "Brake"],
+                    ["D-pad", "Move in menus"], ["A", "Confirm"], ["B", "Back"], ["X, Y", "X, Y"], ["Bumpers", "Left and right bumpers"],
+                    ["Start", "Pause"], ["Back", "Select"]]
+                Repeater {
+                    model: [{ t: "Keyboard", rows: controls.keyboard }, { t: "Gamepad", rows: controls.gamepad }]
+                    delegate: Column {
+                        required property var modelData
+                        width: parent.width; spacing: 6
+                        Text { text: modelData.t; color: Theme.text; font.family: Theme.body; font.pixelSize: 14; font.weight: Font.Medium }
+                        Repeater {
+                            model: modelData.rows
+                            delegate: Row {
+                                required property var modelData
+                                width: parent.width; spacing: 12
+                                Text { width: Math.min(260, parent.width * 0.45); text: modelData[0]; color: Theme.text; font.family: Theme.mono; font.pixelSize: 13; wrapMode: Text.WordWrap }
+                                Text { width: parent.width - Math.min(260, parent.width * 0.45) - 12; text: modelData[1]; color: Theme.muted; font.family: Theme.body; font.pixelSize: 13; wrapMode: Text.WordWrap }
+                            }
+                        }
+                    }
+                }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.dim; font.family: Theme.body; font.pixelSize: 12
+                       text: "Gamepads your system knows are detected automatically, also when plugged in while playing. In text fields the keyboard types and Ctrl+V pastes." }
             }
 
             Section {

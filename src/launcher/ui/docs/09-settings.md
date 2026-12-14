@@ -36,6 +36,12 @@ The difference shows most in a race. The menus use the same simple scene on ever
 > **Note** On phones, Ultra's anti aliasing comes from a feature of phone graphics chips. The client
 > provides the same feature on a PC graphics card, so Ultra looks as intended.
 
+## Anti-aliasing
+
+| Setting | What it does |
+|---|---|
+| **MSAA** | On by default. Gives the game the 4x multisample anti-aliasing its Ultra profile uses, for smooth edges. Off is faster on a weak graphics card. The other profiles do not use it. |
+
 ## Display
 
 | Setting | What it does |
@@ -56,6 +62,10 @@ The difference shows most in a race. The menus use the same simple scene on ever
 |---|---|
 | **Log detail** | How much each session writes: Debug, Normal, Warnings or Errors |
 | **Keep sessions** | How many session logs to keep: 10, 30 or 100. Older ones are deleted. |
+
+## Controls
+
+Lists the keyboard keys and gamepad buttons the game reads (see *Playing*).
 
 ## Game files
 
