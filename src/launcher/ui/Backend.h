@@ -12,6 +12,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <atomic>
+#include <map>
 #include <memory>
 
 #include "launcher/application/Accounts.h"
@@ -129,6 +130,7 @@ class Backend final : public QObject {
   bool signInWaiting_ = false;  // the browser sign-in is open
   Endpoints signInEndpoints_;
   std::shared_ptr<platform::Loopback> listener_;
+  std::map<QString, std::pair<std::string, qint64>> access_;  // a career's access token and when it came
   Pkce devicePkce_;
   std::string deviceCode_;
   QString signInCode_, signInUrl_;
@@ -145,6 +147,7 @@ class Backend final : public QObject {
   void pollSignIn();
   void signedIn(const Tokens& tokens);
   Profile profileNamed(const QString& id) const;
+  std::optional<std::string> accessToken(const QString& id);
   void revokeAtServer(const std::string& server, const std::optional<std::string>& refresh, const QString& done);
   void setBusy(const QString& text);
   void launch();

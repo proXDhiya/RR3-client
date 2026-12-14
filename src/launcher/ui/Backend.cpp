@@ -32,6 +32,7 @@
 #include "platform/Http.h"
 #include "platform/Loopback.h"
 #include "platform/Process.h"
+#include "platform/Secrets.h"
 #include "saves/application/SaveSync.h"
 #include "saves/domain/SaveSet.h"
 
@@ -421,11 +422,13 @@ class Highlighter final : public QObject {
 Backend::Backend(Places places, QObject* parent)
     : QObject(parent),
       places_(std::move(places)),
-      store_((places_.dataFolder + "/profiles").toStdString(), places_.settingsFile.toStdString()),
+      store_((places_.dataFolder + "/profiles").toStdString(), places_.settingsFile.toStdString(),
+             platform::secrets(places_.dataFolder.toStdString())),
       accounts_(&platform::http) {
   connect(&tick_, &QTimer::timeout, this, &Backend::onTick);
   connect(&systemTick_, &QTimer::timeout, this, &Backend::onSystemTick);
   connect(&poll_, &QTimer::timeout, this, &Backend::pollSignIn);
+  store_.moveTokensToKeyring();  // an older launcher kept them in server.json
   tick_.start(500);
   systemTick_.start(2000);
   refresh();
@@ -540,6 +543,7 @@ void Backend::refreshState() {
                        {"fontDisplayLight", fileUrl(depot + "EurostileLTStd-Ex2.otf")},
                        {"qualityLabels", qualityLabels()},
                        {"signInWaiting", signInWaiting_},
+                       {"tokensInKeyring", store_.tokensInKeyring()},
                        {"signInCode", signInCode_},
                        {"signInUrl", signInUrl_}};
   emit stateChanged();
@@ -962,6 +966,7 @@ void Backend::pollSignIn() {
 
 // the refresh token revoked at the server, then forgotten here
 void Backend::signOut(const QString& id) {
+  access_.erase(id);
   auto profile = profileNamed(id);
   auto refresh = store_.refreshToken(id.toStdString());
   store_.signOut(id.toStdString());
@@ -1034,6 +1039,7 @@ void Backend::connectCareer(const QString& id, const QString& address, bool keep
 // the career plays offline again: its saves stay, the server's sign-in is ended
 void Backend::disconnectCareer(const QString& id) {
   if (signInProfile_ == id) cancelSignIn();
+  access_.erase(id);
   auto profile = profileNamed(id);
   auto refresh = store_.refreshToken(id.toStdString());
   store_.disconnect(id.toStdString());
@@ -1118,13 +1124,33 @@ void Backend::deleteCareer(const QString& id) {
   refreshCareers();
 }
 
+// a fresh access token of the career, from its refresh token (kept a minute); none when signed out
+std::optional<std::string> Backend::accessToken(const QString& id) {
+  constexpr qint64 kKeptMs = 60000;
+  auto now = QDateTime::currentMSecsSinceEpoch();
+  if (auto it = access_.find(id); it != access_.end() && now - it->second.second < kKeptMs) return it->second.first;
+  auto profile = profileNamed(id);
+  auto refresh = store_.refreshToken(id.toStdString());
+  if (profile.server.empty() || !refresh) return std::nullopt;
+  auto endpoints = accounts_.endpoints(profile.server);
+  if (!std::holds_alternative<Endpoints>(endpoints)) return std::nullopt;
+  auto tokens = accounts_.refresh(std::get<Endpoints>(endpoints), *refresh);
+  if (!std::holds_alternative<Tokens>(tokens)) return std::nullopt;
+  const auto& fresh = std::get<Tokens>(tokens);
+  store_.keepRefreshToken(id.toStdString(), fresh.refresh);
+  access_[id] = {fresh.access, now};
+  return fresh.access;
+}
+
 // the server's restore points of the career's save are its backups
 QVariant Backend::careerBackups(const QString& id) {
   auto server = readJsonFile(profileFolder(id) + "/server.json");
-  if (server.value("url").toString().isEmpty() || server.value("token").toString().isEmpty()) return QVariantList();
+  if (server.value("url").toString().isEmpty()) return QVariantList();
+  auto token = accessToken(id);
+  if (!token) return QVariantList();
   platform::HttpRequest request;
   request.url = (server.value("url").toString() + "/" + state_.toMap()["gameVersion"].toString() + "/save/restore-points").toStdString();
-  request.headers = {{"Authorization", "Bearer " + server.value("token").toString().toStdString()}};
+  request.headers = {{"Authorization", "Bearer " + *token}};
   std::string why;
   auto reply = platform::http(request, why);
   QVariantList out;
@@ -1148,16 +1174,17 @@ QVariant Backend::careerBackups(const QString& id) {
 void Backend::backupCareer(const QString& id, const QString& note) {
   (void)note;
   auto server = readJsonFile(profileFolder(id) + "/server.json");
-  if (server.value("token").toString().isEmpty()) {
+  auto token = accessToken(id);
+  if (!token) {
     emit notify("error", "Backups are the server's restore points: sign this career in to a server first.");
     return;
   }
   setBusy("Saving to the server");
   inBackground(
-      [this, id, server] {
+      [this, id, server, token = *token] {
         saves::SaveSync sync(profileFolder(id).toStdString(),
                              {server.value("url").toString().toStdString(), state_.toMap()["gameVersion"].toString().toStdString(),
-                              server.value("token").toString().toStdString(), {}, {}},
+                              token, {}, {}},
                              &platform::http, [](const std::string&) {});
         return sync.upload();
       },
@@ -1175,11 +1202,16 @@ void Backend::backupCareer(const QString& id, const QString& note) {
 
 void Backend::restoreBackup(const QString& id, const QString& backup) {
   auto server = readJsonFile(profileFolder(id) + "/server.json");
+  auto token = accessToken(id);
+  if (!token) {
+    emit notify("error", "Sign this career in to its server first.");
+    return;
+  }
   platform::HttpRequest request;
   request.method = "POST";
   request.url = (server.value("url").toString() + "/" + state_.toMap()["gameVersion"].toString() + "/save/restore-points/" +
                  backup + "/restore").toStdString();
-  request.headers = {{"Authorization", "Bearer " + server.value("token").toString().toStdString()}};
+  request.headers = {{"Authorization", "Bearer " + *token}};
   std::string why;
   auto reply = platform::http(request, why);
   if (reply && reply->status == 200) {

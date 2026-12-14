@@ -107,6 +107,8 @@ class Session {
   std::deque<std::string> recent_;
   void remember(const std::string& line);
   static std::string quality();
+  // the career's server and its sign-in from the keyring, renewed once; nothing when signed out
+  void connectServer(const std::string& career);
   std::string native(const std::string& className, std::uint64_t self, const std::string& name,
                      std::vector<std::uint64_t> integers, const std::vector<float>& floats);
 };

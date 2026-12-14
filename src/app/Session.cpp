@@ -27,6 +27,7 @@
 #include "gamefiles/infrastructure/UnpackResources.h"
 #include "platform/Platform.h"
 #include "platform/Process.h"
+#include "platform/Secrets.h"
 #include "saves/domain/SaveSet.h"
 
 namespace rr3::app {
@@ -56,25 +57,6 @@ std::string deviceId(const std::filesystem::path& profile) {
   return id;
 }
 
-// a renewed refresh token written over the old one in server.json, whole or not at all
-void keepRefreshToken(const std::filesystem::path& file, const std::string& refresh) {
-  std::ifstream in(file);
-  auto saved = nlohmann::json::parse(in, nullptr, false);
-  if (!saved.is_object()) return;
-  saved["refresh"] = refresh;
-  auto temporary = file;
-  temporary += ".tmp";
-  {
-    std::ofstream out(temporary);
-    out << saved.dump(1);
-    if (!out.flush()) return;
-  }
-  std::error_code error;
-  std::filesystem::permissions(temporary, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
-                               std::filesystem::perm_options::replace, error);
-  std::filesystem::rename(temporary, file, error);
-}
-
 }  // namespace
 
 Session::Session(const std::filesystem::path& gameFolder, bool trace)
@@ -98,15 +80,9 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
   if (lock_) keepOldProgress(existed);
   paths_ = std::make_unique<engine::AndroidPaths>(
       engine::AndroidFolders{folder_ / "files", profile_, game_.apkPath(), quality(), saves::isProgress});
-  // the chosen server (task 5 writes it at sign-in): none, the offline server answers the game
-  if (std::ifstream in(profile_ / "server.json"); in) {
-    auto saved = nlohmann::json::parse(in, nullptr, false);
-    if (saved.is_object() && saved.contains("url") && saved.contains("token")) {
-      server_ = bridge::ServerSettings{saved.value("url", ""), version_.value_or(""), saved.value("token", ""),
-                                       saved.value("refresh", "")};
-      while (!server_->url.empty() && server_->url.back() == '/') server_->url.pop_back();
-    }
-  }
+  // the career's server (server.json) and its sign-in (the refresh token in the keyring): without
+  // both, or when the server refuses the token, the offline server answers the game
+  connectServer(chosen);
   runtime_ = engine::androidRuntime(
       *memory_, *files_, *paths_,
       [this](int priority, const std::string& tag, const std::string& text) {
@@ -142,9 +118,6 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
         return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
       });
   if (server_) {
-    tokens_ = std::make_shared<bridge::TokenSource>(
-        server_->url, server_->token, server_->refresh, &platform::http,
-        [file = profile_ / "server.json"](const std::string& refresh) { keepRefreshToken(file, refresh); });
     saves_ = std::make_unique<saves::SaveSync>(
         profile_,
         saves::SaveServer{server_->url, server_->apkVersion, server_->token,
@@ -177,6 +150,31 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
 }
 
 Session::~Session() = default;
+
+void Session::connectServer(const std::string& career) {
+  std::ifstream in(profile_ / "server.json");
+  auto saved = nlohmann::json::parse(in, nullptr, false);
+  if (!saved.is_object()) return;
+  auto url = saved.value("url", "");
+  while (!url.empty() && url.back() == '/') url.pop_back();
+  if (url.empty()) return;
+  std::shared_ptr<platform::Secrets> keyring = platform::secrets(platform::current()->folders().data);
+  platform::SecretKey key{url, career};
+  auto refresh = keyring->find(key);
+  if (!refresh) {
+    std::cout << "server: " << url << " but not signed in: the game plays offline\n";
+    return;
+  }
+  auto tokens = std::make_shared<bridge::TokenSource>(
+      url, "", *refresh, &platform::http,
+      [keyring, key](const std::string& renewed) { keyring->store(key, renewed); });
+  if (!tokens->renew()) {
+    std::cout << "server: " << url << " refused the sign-in or cannot be reached: the game plays offline\n";
+    return;
+  }
+  server_ = bridge::ServerSettings{url, version_.value_or(""), tokens->access()};
+  tokens_ = tokens;
+}
 
 std::string Session::quality() {
   // the launcher's graphics setting: one of the game's own device-tier profiles

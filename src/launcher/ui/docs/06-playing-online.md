@@ -56,3 +56,6 @@ progress back the next time it can be reached.
 
 > **Note** Your password never goes through the launcher. You type it on the server's own page, and
 > the launcher only keeps the token the server gives it after you sign in.
+
+The token is kept in your desktop's keyring, never in the career's folder. On a desktop without a
+keyring it is kept in a file only you can read, and the career's Server card says so.

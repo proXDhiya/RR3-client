@@ -20,7 +20,6 @@ struct ServerSettings {
   std::string url;         // http://host:port, no trailing slash
   std::string apkVersion;  // the game's version, the first part of every game route
   std::string token;       // the player's bearer token
-  std::string refresh;     // its refresh token, to renew it
 };
 
 class ServerBridge {

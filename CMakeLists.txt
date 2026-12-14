@@ -103,10 +103,26 @@ add_library(rr3-platform STATIC
   src/platform/linux/LinuxNetwork.cpp
   src/platform/linux/BeastHttp.cpp
   src/platform/linux/AsioLoopback.cpp
+  src/platform/linux/LinuxSecrets.cpp
+  src/platform/linux/FileSecrets.cpp
   src/platform/linux/LinuxProcess.cpp)
 target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
-target_link_libraries(rr3-platform PRIVATE Boost::boost OpenSSL::SSL OpenSSL::Crypto)
+target_link_libraries(rr3-platform PRIVATE Boost::boost OpenSSL::SSL OpenSSL::Crypto nlohmann_json::nlohmann_json)
 target_include_directories(rr3-platform PUBLIC src)
+# the desktop's keyring for sign-in tokens (README): without libsecret a file only the player can read
+find_package(PkgConfig)
+if(PkgConfig_FOUND)
+  pkg_check_modules(LIBSECRET IMPORTED_TARGET libsecret-1)
+endif()
+if(LIBSECRET_FOUND)
+  target_sources(rr3-platform PRIVATE src/platform/linux/SecretServiceSecrets.cpp)
+  target_link_libraries(rr3-platform PRIVATE PkgConfig::LIBSECRET)
+  set(RR3_KEYRING_DEPENDS ", libsecret-1-0")
+else()
+  message(WARNING "libsecret-1-dev missing: sign-in tokens are kept in a file only the player can read")
+  target_sources(rr3-platform PRIVATE src/platform/linux/NoSecretService.cpp)
+  set(RR3_KEYRING_DEPENDS "")
+endif()
 if(RR3_WINDOW)
   target_sources(rr3-platform PRIVATE src/platform/linux/SdlWindow.cpp src/platform/linux/SdlAudio.cpp)
   target_link_libraries(rr3-platform PRIVATE SDL2::SDL2-static)
@@ -309,7 +325,8 @@ add_executable(rr3-client-tests
   tests/saves/SaveSyncTest.cpp
   tests/diagnostics/SessionLogTest.cpp
   tests/launcher/AccountsTest.cpp
-  tests/platform/LoopbackTest.cpp)
+  tests/platform/LoopbackTest.cpp
+  tests/platform/SecretsTest.cpp)
 target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE
@@ -359,6 +376,6 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS
   "libc6, libstdc++6, zlib1g, libssl3 | libssl3t64, libegl1, libgles2, libqt6quick6, libqt6quickcontrols2-6, \
 qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-dialogs, \
 qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, qml6-module-qtcore, \\
-qml6-module-qtquick-shapes")
+qml6-module-qtquick-shapes${RR3_KEYRING_DEPENDS}")
 include(CPack)
 add_test(NAME package-holds-no-game-file COMMAND sh ${CMAKE_SOURCE_DIR}/packaging/check-package.sh ${CMAKE_BINARY_DIR})

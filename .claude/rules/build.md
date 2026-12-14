@@ -22,6 +22,7 @@
 | nlohmann/json | fetched by CMake at v3.11.3 with its SHA-256 | the game's JSON settings files |
 | SDL2 | fetched by CMake at a pinned tag (release-2.30.9) | the game's window, OpenGL ES context and input |
 | zlib, Boost headers | the system's development packages | APK reading, dynarmic |
+| libsecret | the system's development package, optional | the desktop's keyring for sign-in tokens (without it a file only the player can read) |
 
 What a Linux developer installs once is listed in `README.md`. Windows and macOS get their list
 with their tasks.

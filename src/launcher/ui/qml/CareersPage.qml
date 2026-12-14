@@ -214,6 +214,10 @@ Item {
                            text: !det.c ? "" : det.c.signedIn ? "Signed in as " + (det.c.account || det.c.id) + "."
                                                               : "Not signed in: the game plays offline until you sign in."
                            color: det.c && det.c.signedIn ? Theme.green : Theme.muted }
+                    Text { visible: !!det.c && det.c.signedIn && (backend.state || {}).tokensInKeyring === false
+                           objectName: "noKeyringNote"
+                           width: parent.width; wrapMode: Text.WordWrap; color: Theme.amber; font.family: Theme.body; font.pixelSize: 13
+                           text: "This desktop has no keyring: the sign-in is kept in a file only you can read." }
                 }
                     Rectangle {                         // the sign-in waiting for the player's browser, or for a code
                         readonly property string code: ((backend.state || {}).signInCode) || ""

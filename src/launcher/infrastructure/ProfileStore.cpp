@@ -32,8 +32,14 @@ void writeJson(const std::filesystem::path& file, const nlohmann::json& data, bo
 
 }  // namespace
 
-ProfileStore::ProfileStore(std::filesystem::path profiles, std::filesystem::path settingsFile)
-    : profiles_(std::move(profiles)), settingsFile_(std::move(settingsFile)) {}
+ProfileStore::ProfileStore(std::filesystem::path profiles, std::filesystem::path settingsFile,
+                           std::shared_ptr<platform::Secrets> secrets)
+    : profiles_(std::move(profiles)), settingsFile_(std::move(settingsFile)), secrets_(std::move(secrets)) {}
+
+std::string ProfileStore::serverOf(const std::string& name) const {
+  if (!validProfileName(name)) return {};
+  return readJson(profiles_ / name / "server.json").value("url", "");
+}
 
 std::vector<Profile> ProfileStore::list() const {
   std::vector<Profile> out;
@@ -43,7 +49,8 @@ std::vector<Profile> ProfileStore::list() const {
     auto name = entry.path().filename().string();
     if (!validProfileName(name)) continue;
     auto data = readJson(entry.path() / "server.json");
-    out.push_back({name, data.value("url", ""), data.value("user", ""), !data.value("token", "").empty()});
+    auto server = data.value("url", "");
+    out.push_back({name, server, data.value("user", ""), !server.empty() && secrets_->find({server, name}).has_value()});
   }
   std::sort(out.begin(), out.end(), [](const Profile& a, const Profile& b) { return a.name < b.name; });
   return out;
@@ -82,37 +89,57 @@ bool ProfileStore::connect(const std::string& name, const std::string& server, s
 }
 
 void ProfileStore::disconnect(const std::string& name) {
-  if (!validProfileName(name)) return;
+  signOut(name);
   std::error_code error;
-  std::filesystem::remove(profiles_ / name / "server.json", error);
+  if (validProfileName(name)) std::filesystem::remove(profiles_ / name / "server.json", error);
 }
 
 void ProfileStore::signIn(const std::string& name, const std::string& user, const Tokens& tokens) {
   auto file = profiles_ / name / "server.json";
   auto data = readJson(file);
-  data["user"] = user;
-  data["token"] = tokens.access;
-  data["refresh"] = tokens.refresh;
-  writeJson(file, data, true);
+  auto server = data.value("url", "");
+  if (server.empty()) return;
+  writeJson(file, {{"url", server}, {"user", user}}, true);
+  secrets_->store({server, name}, tokens.refresh);
 }
 
 void ProfileStore::signOut(const std::string& name) {
-  auto file = profiles_ / name / "server.json";
-  auto data = readJson(file);
-  data.erase("token");
-  data.erase("refresh");
-  writeJson(file, data, true);
+  auto server = serverOf(name);
+  if (!server.empty()) secrets_->erase({server, name});
 }
 
 std::optional<std::string> ProfileStore::refreshToken(const std::string& name) const {
-  auto data = readJson(profiles_ / name / "server.json");
-  auto token = data.value("refresh", "");
-  if (token.empty()) return std::nullopt;
+  auto server = serverOf(name);
+  if (server.empty()) return std::nullopt;
+  auto token = secrets_->find({server, name});
+  if (!token || token->empty()) return std::nullopt;
   return token;
+}
+
+void ProfileStore::keepRefreshToken(const std::string& name, const std::string& refresh) {
+  auto server = serverOf(name);
+  if (!server.empty() && !refresh.empty()) secrets_->store({server, name}, refresh);
+}
+
+int ProfileStore::moveTokensToKeyring() {
+  int moved = 0;
+  for (const auto& profile : list()) {
+    auto file = profiles_ / profile.name / "server.json";
+    auto data = readJson(file);
+    if (!data.contains("token") && !data.contains("refresh")) continue;
+    auto refresh = data.value("refresh", "");
+    if (!refresh.empty() && !profile.server.empty() && !secrets_->store({profile.server, profile.name}, refresh)) continue;
+    data.erase("token");
+    data.erase("refresh");
+    writeJson(file, data, true);
+    ++moved;
+  }
+  return moved;
 }
 
 bool ProfileStore::remove(const std::string& name) {
   if (!validProfileName(name)) return false;
+  signOut(name);
   std::error_code error;
   return std::filesystem::remove_all(profiles_ / name, error) > 0;
 }

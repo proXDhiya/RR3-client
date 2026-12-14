@@ -21,7 +21,7 @@ rr3::offline::OfflineServer offlineServer() {
 TEST(ServerBridge, CloudCellCallGoesToTheServerWithTheToken) {
   auto offline = offlineServer();
   HttpRequest seen;
-  ServerBridge bridge({"http://192.168.1.5:8080", "14.0.1", "abc", ""},
+  ServerBridge bridge({"http://192.168.1.5:8080", "14.0.1", "abc"},
                       [&seen](const HttpRequest& r, std::string&) {
                         seen = r;
                         return std::optional<HttpReply>(HttpReply{200, {{"X-Request-Start", "1.5"}}, {1, 2, 3}});
@@ -45,7 +45,7 @@ TEST(ServerBridge, CloudCellCallGoesToTheServerWithTheToken) {
 TEST(ServerBridge, EaHostsStayClosed) {
   auto offline = offlineServer();
   int calls = 0;
-  ServerBridge bridge({"http://127.0.0.1:8080", "14.0.1", "abc", ""},
+  ServerBridge bridge({"http://127.0.0.1:8080", "14.0.1", "abc"},
                       [&calls](const HttpRequest&, std::string&) {
                         ++calls;
                         return std::optional<HttpReply>(HttpReply{200, {}, {}});
@@ -60,7 +60,7 @@ TEST(ServerBridge, UnreachableServerPlaysOffline) {
   auto offline = offlineServer();
   int calls = 0;
   std::string logged;
-  ServerBridge bridge({"http://127.0.0.1:9", "14.0.1", "abc", ""},
+  ServerBridge bridge({"http://127.0.0.1:9", "14.0.1", "abc"},
                       [&calls](const HttpRequest&, std::string& why) {
                         ++calls;
                         why = "connection refused";
@@ -78,7 +78,7 @@ TEST(ServerBridge, UnreachableServerPlaysOffline) {
 
 TEST(ServerBridge, RefusedTokenPlaysOffline) {
   auto offline = offlineServer();
-  ServerBridge bridge({"http://127.0.0.1:8080", "14.0.1", "old", ""},
+  ServerBridge bridge({"http://127.0.0.1:8080", "14.0.1", "old"},
                       [](const HttpRequest&, std::string&) { return std::optional<HttpReply>(HttpReply{401, {}, {}}); },
                       offline, [](const std::string&) {});
   auto reply = bridge.handle("POST", "https://0037-connect.cloudcell.com:443/time", {});
@@ -118,7 +118,7 @@ TEST(ServerBridge, ExpiredTokenRenewedOnceThenSentAgain) {
   // a refresh token issued by http://s/auth/realms/rr3: {"iss":"http://s/auth/realms/rr3"}
   auto tokens = std::make_shared<rr3::bridge::TokenSource>(
       "http://s", "old", "e30.eyJpc3MiOiJodHRwOi8vcy9hdXRoL3JlYWxtcy9ycjMifQ.x", http);
-  rr3::bridge::ServerBridge bridge({"http://s", "14.0.1", "old", "r1"}, http, offline, [](const std::string&) {}, tokens);
+  rr3::bridge::ServerBridge bridge({"http://s", "14.0.1", "old"}, http, offline, [](const std::string&) {}, tokens);
   auto reply = bridge.handle("POST", "https://0037-connect.cloudcell.com:443/time", {});
   ASSERT_TRUE(reply);
   EXPECT_EQ(sent, (std::vector<std::string>{"Bearer old", "Bearer new"}));

@@ -4,6 +4,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <memory>
 #include <nlohmann/json.hpp>
 
 #include "launcher/application/Accounts.h"
@@ -251,6 +253,23 @@ TEST(Accounts, Connect) {
   EXPECT_NE(why.find("not an RR3 server"), std::string::npos);
 }
 
+// the keyring of a test: in memory
+class FakeKeyring final : public rr3::platform::Secrets {
+ public:
+  bool store(const rr3::platform::SecretKey& key, const std::string& secret) override {
+    items[key.career + " " + key.server] = secret;
+    return true;
+  }
+  std::optional<std::string> find(const rr3::platform::SecretKey& key) const override {
+    auto it = items.find(key.career + " " + key.server);
+    if (it == items.end()) return std::nullopt;
+    return it->second;
+  }
+  void erase(const rr3::platform::SecretKey& key) override { items.erase(key.career + " " + key.server); }
+  bool inKeyring() const override { return true; }
+  std::map<std::string, std::string> items;
+};
+
 TEST(Profiles, NamesAndServers) {
   EXPECT_TRUE(validProfileName("dhiya_2"));
   EXPECT_FALSE(validProfileName("../x"));
@@ -263,7 +282,8 @@ TEST(Profiles, NamesAndServers) {
 TEST(Profiles, StoredWithTokensOnlyForThePlayer) {
   auto root = std::filesystem::temp_directory_path() / "rr3-profile-store";
   std::filesystem::remove_all(root);
-  ProfileStore store(root / "profiles", root / "launcher.json");
+  auto keyring = std::make_shared<FakeKeyring>();
+  ProfileStore store(root / "profiles", root / "launcher.json", keyring);
   std::string why;
   ASSERT_TRUE(store.create("home", why)) << why;
   EXPECT_FALSE(store.create("home", why));
@@ -277,6 +297,7 @@ TEST(Profiles, StoredWithTokensOnlyForThePlayer) {
   EXPECT_TRUE(list[0].signedIn);
   EXPECT_EQ(list[0].server, "http://192.168.1.5:8080");
   EXPECT_EQ(store.refreshToken("home"), "refresh");
+  EXPECT_EQ(keyring->items.at("home http://192.168.1.5:8080"), "refresh");
   auto perms = std::filesystem::status(root / "profiles" / "home" / "server.json").permissions();
   EXPECT_EQ(perms & (std::filesystem::perms::group_all | std::filesystem::perms::others_all), std::filesystem::perms::none);
   store.signOut("home");
@@ -293,7 +314,8 @@ TEST(Profiles, StoredWithTokensOnlyForThePlayer) {
 TEST(Profiles, Disconnect) {
   auto root = std::filesystem::temp_directory_path() / "rr3-profile-disconnect";
   std::filesystem::remove_all(root);
-  ProfileStore store(root / "profiles", root / "launcher.json");
+  auto keyring = std::make_shared<FakeKeyring>();
+  ProfileStore store(root / "profiles", root / "launcher.json", keyring);
   std::string why;
   ASSERT_TRUE(store.create("home", why));
   ASSERT_TRUE(store.connect("home", "http://s", why));
@@ -305,6 +327,44 @@ TEST(Profiles, Disconnect) {
   EXPECT_FALSE(home.signedIn);
   EXPECT_FALSE(store.refreshToken("home"));
   EXPECT_TRUE(std::filesystem::exists(root / "profiles" / "home" / "progress.db"));
+  EXPECT_TRUE(keyring->items.empty());
+}
+
+nlohmann::json readFile(const std::filesystem::path& file) {
+  std::ifstream in(file);
+  return nlohmann::json::parse(in);
+}
+
+TEST(Profiles, Stored) {
+  auto root = std::filesystem::temp_directory_path() / "rr3-profile-keyring";
+  std::filesystem::remove_all(root);
+  auto keyring = std::make_shared<FakeKeyring>();
+  ProfileStore store(root / "profiles", root / "launcher.json", keyring);
+  std::string why;
+  ASSERT_TRUE(store.create("home", why));
+  ASSERT_TRUE(store.connect("home", "http://s", why));
+  store.signIn("home", "driver1", {"access", "refresh", "driver1"});
+  EXPECT_EQ(readFile(root / "profiles" / "home" / "server.json"),
+            (nlohmann::json{{"url", "http://s"}, {"user", "driver1"}}));
+  store.keepRefreshToken("home", "rotated");
+  EXPECT_EQ(store.refreshToken("home"), "rotated");
+  EXPECT_TRUE(store.tokensInKeyring());
+}
+
+TEST(Profiles, TokensOfAnOlderLauncherMovedToTheKeyring) {
+  auto root = std::filesystem::temp_directory_path() / "rr3-profile-move";
+  std::filesystem::remove_all(root);
+  std::filesystem::create_directories(root / "profiles" / "old");
+  std::ofstream(root / "profiles" / "old" / "server.json")
+      << R"({"url":"http://s","user":"driver1","token":"a","refresh":"r"})";
+  auto keyring = std::make_shared<FakeKeyring>();
+  ProfileStore store(root / "profiles", root / "launcher.json", keyring);
+  EXPECT_EQ(store.moveTokensToKeyring(), 1);
+  EXPECT_EQ(readFile(root / "profiles" / "old" / "server.json"),
+            (nlohmann::json{{"url", "http://s"}, {"user", "driver1"}}));
+  EXPECT_EQ(store.refreshToken("old"), "r");
+  EXPECT_TRUE(store.list().at(0).signedIn);
+  EXPECT_EQ(store.moveTokensToKeyring(), 0);
 }
 
 }  // namespace
