@@ -1,18 +1,31 @@
 # Changelog
 
-Every release of the client, newest first. Versions follow `MAJOR.MINOR.PATCH`.
+All notable changes to this project will be documented in this file.
 
-## 0.1.0
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-The first release.
+## [Unreleased]
 
-- Plays the player's own copy of Real Racing 3 in a desktop window, with keyboard, mouse and gamepads.
-- Checks the game data and names each missing file.
-- Careers that play offline, or on an RR3-server after signing in through the browser.
-- Saves kept in step with the server, uploaded every 5 minutes and when the game closes.
-- Sign-in tokens in the desktop's keyring.
-- Native launcher: careers, settings (frame rate, render scale with AMD FSR 1, quality, MSAA, window,
-  sound, logs), the controls, performance, session logs and help.
-- A session folder with the log, the errors and the frame times for every start.
-- `rr3-client --version` and `rr3-launcher --version`.
-- A `.deb` and a `.tar.gz` that hold no file of the game.
+## [0.1.0-alpha.1] - 2026-12-15
+
+First public alpha.
+
+### Added
+
+- Native engine that runs your own copy of Real Racing 3 (ARM64) on Linux x86_64.
+- Offline play: the game's online services are answered locally, no server needed.
+- Online careers on an RR3-server, with browser sign-in (OAuth 2.0 with PKCE), device-code fallback
+  and cloud saves.
+- Sign-in tokens stored in the desktop keyring, with a private file as fallback.
+- Desktop launcher: careers, settings, performance, session logs and built-in help.
+- Several careers side by side, each with its own progress, backups, and export and import.
+- New careers start from zero; one game at a time per career.
+- Keyboard, mouse and gamepad input, and typing into the game's text fields.
+- Graphics settings: resolution, fullscreen, FPS cap, quality, anti-aliasing (MSAA) and AMD FSR 1
+  upscaling.
+- Offline event rounds with past and later rounds open, and repaired older series.
+- Game data check that names every missing file.
+- Session logs with errors and frame times, and crash reports.
+- `--version` for `rr3-client` and `rr3-launcher`.
+- `.deb` and `.tar.gz` packages that contain no game files.
