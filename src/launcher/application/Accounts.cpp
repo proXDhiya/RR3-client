@@ -88,7 +88,9 @@ std::string authorizeUrl(const Endpoints& endpoints, const AuthorizeRequest& req
              "&scope=" + formEncode(scope(request.keepSignedIn)) +
              "&state=" + formEncode(request.state) + "&nonce=" + formEncode(request.nonce) +
              "&code_challenge=" + formEncode(request.challenge) + "&code_challenge_method=S256";
-  if (request.createAccount) url += "&prompt=create";
+  // always the server's own page: a browser still signed in (the dashboard, another player) never
+  // picks the account for the player
+  url += request.createAccount ? "&prompt=create" : "&prompt=login";
   return url;
 }
 

@@ -95,7 +95,7 @@ TEST(Accounts, SignInPageAddress) {
   EXPECT_EQ(authorizeUrl(kEndpoints, request),
             "http://s/auth/realms/rr3/protocol/openid-connect/auth?response_type=code&client_id=rr3-client"
             "&redirect_uri=http%3A%2F%2F127.0.0.1%3A51234%2Fcallback&scope=openid&state=st&nonce=no"
-            "&code_challenge=chal&code_challenge_method=S256");
+            "&code_challenge=chal&code_challenge_method=S256&prompt=login");
   request.keepSignedIn = true;
   request.createAccount = true;
   auto url = authorizeUrl(kEndpoints, request);
