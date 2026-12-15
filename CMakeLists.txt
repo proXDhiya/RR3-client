@@ -84,7 +84,7 @@ target_compile_definitions(rr3-harfbuzz PRIVATE HAVE_FREETYPE=1)
 target_link_libraries(rr3-harfbuzz PUBLIC freetype)
 set_target_properties(rr3-harfbuzz PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# the window needs the X11 extension headers (README): without them the client builds without it
+# the window needs the X11 extension headers (BUILDING.md): without them the client builds without it
 find_path(RR3_XEXT_HEADER X11/extensions/Xext.h)
 if(RR3_XEXT_HEADER)
   FetchContent_MakeAvailable(sdl2)
@@ -109,7 +109,7 @@ add_library(rr3-platform STATIC
 target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
 target_link_libraries(rr3-platform PRIVATE Boost::boost OpenSSL::SSL OpenSSL::Crypto nlohmann_json::nlohmann_json)
 target_include_directories(rr3-platform PUBLIC src)
-# the desktop's keyring for sign-in tokens (README): without libsecret a file only the player can read
+# the desktop's keyring for sign-in tokens (BUILDING.md): without libsecret a file only the player can read
 find_package(PkgConfig)
 if(PkgConfig_FOUND)
   pkg_check_modules(LIBSECRET IMPORTED_TARGET libsecret-1)
@@ -293,7 +293,7 @@ if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND AND Qt6Widgets_FOUND AND Qt6Networ
   target_link_libraries(rr3-launcher PRIVATE rr3-launcher-core rr3-gamefiles rr3-saves rr3-platform Qt6::Quick Qt6::QuickControls2
     Qt6::Widgets Qt6::Network nlohmann_json::nlohmann_json)
 else()
-  message(WARNING "Qt 6 Quick missing: the client is built without its launcher (see the README)")
+  message(WARNING "Qt 6 Quick missing: the client is built without its launcher (see BUILDING.md)")
 endif()
 
 add_executable(rr3-client src/app/main.cpp src/app/Session.cpp)
