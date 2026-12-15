@@ -1,7 +1,7 @@
-// What the launcher's pages read and call: the state (settings, game data, the career in use, its logo
-// and font from the player's own game), the careers (one account on one server each, or offline, with
-// the server's restore points as their backups),
-// the sessions and their logs, the live and system figures, the help topics, and Play and Stop.
+// What the launcher's pages read and call: the state (settings, game data, the career in use, its
+// logo and font from the player's own game), the careers (one account on one server each, or
+// offline, with the server's restore points as their backups), the sessions and their logs, the
+// live and system figures, the help topics, and Play and Stop.
 #pragma once
 
 #include <QObject>
@@ -97,7 +97,8 @@ class Backend final : public QObject {
   Q_INVOKABLE QVariant docTopic(const QString& id, const QVariant& colors, const QString& term);
   Q_INVOKABLE QVariant docSearch(const QString& query);
   // the colouring of a text item of a page (its TextEdit)
-  Q_INVOKABLE void highlight(QObject* textEdit, const QString& mode, const QVariant& colors, const QString& term);
+  Q_INVOKABLE void highlight(QObject* textEdit, const QString& mode, const QVariant& colors,
+                             const QString& term);
   Q_INVOKABLE void copyText(const QString& text);
 
  signals:
@@ -130,7 +131,8 @@ class Backend final : public QObject {
   bool signInWaiting_ = false;  // the browser sign-in is open
   Endpoints signInEndpoints_;
   std::shared_ptr<platform::Loopback> listener_;
-  std::map<QString, std::pair<std::string, qint64>> access_;  // a career's access token and when it came
+  std::map<QString, std::pair<std::string, qint64>>
+      access_;  // a career's access token and when it came
   Pkce devicePkce_;
   std::string deviceCode_;
   QString signInCode_, signInUrl_;
@@ -148,10 +150,12 @@ class Backend final : public QObject {
   void signedIn(const Tokens& tokens);
   Profile profileNamed(const QString& id) const;
   std::optional<std::string> accessToken(const QString& id);
-  void revokeAtServer(const std::string& server, const std::optional<std::string>& refresh, const QString& done);
+  void revokeAtServer(const std::string& server, const std::optional<std::string>& refresh,
+                      const QString& done);
   void setBusy(const QString& text);
   void launch();
   QString profileFolder(const QString& id) const;
+  QString sessionsFolder() const;
   QString iconFromApk();
   template <typename Work, typename Done>
   void inBackground(Work work, Done done);

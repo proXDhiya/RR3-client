@@ -35,7 +35,6 @@ class Jni {
   std::optional<std::uintptr_t> native(const std::string& className, const std::string& name) const;
 
   // the static field a class answers before the game sets it
-  void staticField(const std::string& className, const std::string& name, Value value);
 
   static constexpr std::uint32_t kVersion = 0x00010006;  // JNI_VERSION_1_6
 

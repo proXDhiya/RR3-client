@@ -186,10 +186,6 @@ std::uint64_t Jni::fieldId(FieldId field) {
   return id;
 }
 
-void Jni::staticField(const std::string& className, const std::string& name, Value value) {
-  vm_.setStatic(className, name, value);
-}
-
 std::optional<std::uintptr_t> Jni::native(const std::string& className,
                                           const std::string& name) const {
   {

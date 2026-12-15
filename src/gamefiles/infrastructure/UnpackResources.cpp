@@ -2,7 +2,6 @@
 
 #include <fstream>
 #include <iterator>
-#include <sstream>
 
 #include "gamefiles/infrastructure/ZipArchive.h"
 

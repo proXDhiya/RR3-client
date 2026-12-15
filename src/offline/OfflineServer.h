@@ -41,7 +41,6 @@ class OfflineServer {
 
   std::optional<Response> handle(const std::string& method, const std::string& url, std::span<const std::uint8_t> body);
 
-  std::uint32_t memberId() const { return member_; }
 
  private:
   Bytes achievements(std::span<const std::uint8_t> request);

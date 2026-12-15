@@ -95,7 +95,7 @@ std::optional<HttpReply> http(const HttpRequest& request, std::string& why) {
       stream.handshake(boost::asio::ssl::stream_base::client);
       auto reply = exchange(stream, *url, request);
       beast::error_code ignored;
-      (void)stream.shutdown(ignored);
+      stream.shutdown(ignored);
       return reply;
     }
     beast::tcp_stream stream(io);

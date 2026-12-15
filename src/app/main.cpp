@@ -5,43 +5,44 @@
 //   rr3-client start-game [--trace] [folder] loads and starts the game without a window
 //   rr3-client play [--trace] [folder]       plays the game in a window
 // Exit code 0: done. 1: the game data is incomplete or the game stopped. 2: wrong use.
-#include <cstdio>
-#include <optional>
-#include <tuple>
 #include <algorithm>
-#include <sstream>
 #include <array>
 #include <charconv>
-#include <cmath>
-#include <map>
-#include <set>
 #include <chrono>
-#include <thread>
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <functional>
 #include <fstream>
+#include <functional>
 #include <iostream>
+#include <map>
+#include <optional>
+#include <set>
 #include <span>
+#include <sstream>
 #include <string_view>
+#include <thread>
+#include <tuple>
 #include <vector>
 
 #include "app/Session.h"
+#include "diagnostics/SessionLog.h"
+#include "diagnostics/Telemetry.h"
 #include "engine/application/LoadGame.h"
 #include "engine/jni/classes/Classes.h"
 #include "engine/runtime/Memo.h"
 #include "gamefiles/application/CheckGame.h"
 #include "gamefiles/infrastructure/FolderGame.h"
 #include "platform/Memory.h"
-#include "diagnostics/SessionLog.h"
-#include "diagnostics/Telemetry.h"
 #include "platform/Platform.h"
 #include "platform/Window.h"
 
 namespace {
 
 constexpr std::string_view kUsage =
-    "usage: rr3-client check-game|load-game|start-game|play [--trace] [--width W --height H] [--fullscreen] [folder]\n"
+    "usage: rr3-client check-game|load-game|start-game|play [--trace] [--width W --height H] "
+    "[--fullscreen] [folder]\n"
     "       rr3-client --version\n";
 
 int checkGame(const std::filesystem::path& folder) {
@@ -91,14 +92,19 @@ rr3::diagnostics::Telemetry* telemetry = nullptr;
 
 std::unique_ptr<rr3::diagnostics::SessionLog> sessionLog();
 
-void startGame(const std::filesystem::path& folder, bool trace) {
-  [[maybe_unused]] auto log = sessionLog();  // the session folder, kept until the end
-  rr3::app::Session session(folder, trace);
+// the game data checked before the game starts: what is missing on the output, then the end
+void mustBeReady(rr3::app::Session& session) {
   std::string why;
   if (!session.ready(why)) {
     std::cout << why;
     end(false);
   }
+}
+
+void startGame(const std::filesystem::path& folder, bool trace) {
+  [[maybe_unused]] auto log = sessionLog();  // the session folder, kept until the end
+  rr3::app::Session session(folder, trace);
+  mustBeReady(session);
   if (!session.start()) {
     end(false);
   }
@@ -150,7 +156,11 @@ class Shots {
     out << "P6\n" << w << " " << h << "\n255\n";
     for (int y = h - 1; y >= 0; --y) {
       for (int x = 0; x < w; ++x) {
-        out.write(reinterpret_cast<const char*>(&rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)) * 4]), 3);
+        out.write(reinterpret_cast<const char*>(
+                      &rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(w) +
+                             static_cast<std::size_t>(x)) *
+                            4]),
+                  3);
       }
     }
   }
@@ -177,7 +187,8 @@ class Shots {
 // the frame rate, on the output every 10 seconds
 class FrameRate {
  public:
-  explicit FrameRate(rr3::diagnostics::SessionLog* log = nullptr, rr3::platform::Window* title = nullptr)
+  explicit FrameRate(rr3::diagnostics::SessionLog* log = nullptr,
+                     rr3::platform::Window* title = nullptr)
       : log_(log), title_(title) {}
   // true once a second (for what is refreshed less often than every frame)
   bool second() {
@@ -195,15 +206,17 @@ class FrameRate {
     // the frame rate in the window's title, every second (RR3_TITLE_FPS, on unless 0)
     auto titlePassed = std::chrono::duration<double>(now - titleSince_).count();
     if (title_ != nullptr && titlePassed >= 1.0) {
-      title_->setTitle("Real Racing 3  ·  " + std::to_string(static_cast<int>(titleFrames_ / titlePassed)) + " fps");
+      title_->setTitle("Real Racing 3  ·  " +
+                       std::to_string(static_cast<int>(titleFrames_ / titlePassed)) + " fps");
       titleFrames_ = 0;
       titleSince_ = now;
     }
     auto passed = std::chrono::duration<double>(now - since_).count();
     if (passed < kEvery) return;
     auto ms = [this](std::size_t i) { return static_cast<int>(parts_.at(i) * 1000.0 / frames_); };
-    std::cout << "fps " << static_cast<int>(frames_ / passed) << " (ms a frame: queue " << ms(0) << ", render "
-              << ms(1) << ", swap " << ms(2) << ")\n" << std::flush;
+    std::cout << "fps " << static_cast<int>(frames_ / passed) << " (ms a frame: queue " << ms(0)
+              << ", render " << ms(1) << ", swap " << ms(2) << ")\n"
+              << std::flush;
     if (log_ != nullptr) log_->metrics(static_cast<int>(frames_ / passed), ms(0), ms(1), ms(2));
     frames_ = 0;
     parts_ = {};
@@ -223,8 +236,8 @@ class FrameRate {
   int titleFrames_ = 0;
 };
 
-// Test aid: with RR3_TAPS="seconds:x,y;..." a tap (press, held 0.6 s, long enough for every button) at window
-// coordinates once that many seconds have passed since the first frame
+// Test aid: with RR3_TAPS="seconds:x,y;..." a tap (press, held 0.6 s, long enough for every button)
+// at window coordinates once that many seconds have passed since the first frame
 class Taps {
  public:
   Taps() {
@@ -236,7 +249,8 @@ class Taps {
       double seconds = 0;
       float x = 0;
       float y = 0;
-      if (std::sscanf(item.c_str(), "%lf:%f,%f", &seconds, &x, &y) == 3) taps_.push_back({seconds, x, y});  // NOLINT
+      if (std::sscanf(item.c_str(), "%lf:%f,%f", &seconds, &x, &y) == 3)
+        taps_.push_back({seconds, x, y});  // NOLINT
       if (end == std::string::npos) break;
       at = end + 1;
     }
@@ -279,18 +293,17 @@ class Taps {
 };
 
 // The keyboard as the game's gamepad (ControllerManager, what Android
-// gamepads use): Left/Right or A/D steer (ramped like a stick), Up/W throttle, Down/S brake, Enter A,
-// Backspace B, Space X, Tab Y, P Start, Q/E shoulders; arrows also move through menus.
+// gamepads use): Left/Right or A/D steer (ramped like a stick), Up/W throttle, Down/S brake, Enter
+// A, Backspace B, Space X, Tab Y, P Start, Q/E shoulders; arrows also move through menus.
 class Controls {
  public:
   using Key = rr3::platform::Key;
   explicit Controls(rr3::app::Session& session) : session_(session) {}
   void connect() {
     // ControllerConnectedJNI(name, id, device, buttons it has)
-    constexpr std::uint64_t kAllButtons = 1 | 2 | 8 | 16 | 64 | 128 | 256 | 512;
-    session_.controllers("ControllerConnectedJNI", {session_.javaString("Keyboard"),
-                                                   session_.javaString("rr3-client-keyboard"), kKeyboard,
-                                                   kAllButtons});
+    session_.controllers("ControllerConnectedJNI",
+                         {session_.javaString("Keyboard"),
+                          session_.javaString("rr3-client-keyboard"), kKeyboard, kAllButtons});
   }
   void key(Key key, bool down) {
     if (down) {
@@ -306,10 +319,10 @@ class Controls {
   }
   // a real gamepad: connected, its buttons and sticks as they are
   void padAdded(std::int32_t pad, const std::string& name) {
-    constexpr std::uint64_t kAllButtons = 1 | 2 | 8 | 16 | 64 | 128 | 256 | 512;
-    session_.controllers("ControllerConnectedJNI",
-                         {session_.javaString(name), session_.javaString("rr3-client-" + std::to_string(pad)),
-                          static_cast<std::uint64_t>(pad), kAllButtons});
+    session_.controllers(
+        "ControllerConnectedJNI",
+        {session_.javaString(name), session_.javaString("rr3-client-" + std::to_string(pad)),
+         static_cast<std::uint64_t>(pad), kAllButtons});
     std::cout << "gamepad connected: " << name << "\n";
   }
   void padRemoved(std::int32_t pad) {
@@ -325,7 +338,8 @@ class Controls {
   void padAxis(std::int32_t pad, rr3::platform::PadAxis axis, float value) {
     // the game's axes in the order of PadAxis: LX LY RX RY LT RT
     session_.controllers("SetJoystickValueJNI",
-                         {static_cast<std::uint64_t>(pad), static_cast<std::uint64_t>(axis)}, {value});
+                         {static_cast<std::uint64_t>(pad), static_cast<std::uint64_t>(axis)},
+                         {value});
   }
   // per frame: steering ramps like a stick, throttle and brake are full triggers
   void frame(double seconds) {
@@ -333,7 +347,8 @@ class Controls {
     bool right = held_.contains(Key::Right) || held_.contains(Key::D);
     double target = (left ? -1.0 : 0.0) + (right ? 1.0 : 0.0);
     double rate = target != 0.0 ? kSteerRate : kCentreRate;
-    steer_ = steer_ < target ? std::min(target, steer_ + rate * seconds) : std::max(target, steer_ - rate * seconds);
+    steer_ = steer_ < target ? std::min(target, steer_ + rate * seconds)
+                             : std::max(target, steer_ - rate * seconds);
     axis(kLeftX, static_cast<float>(steer_));
     axis(kRightTrigger, held_.contains(Key::Up) || held_.contains(Key::W) ? 1.0F : 0.0F);
     axis(kLeftTrigger, held_.contains(Key::Down) || held_.contains(Key::S) ? 1.0F : 0.0F);
@@ -341,34 +356,48 @@ class Controls {
 
  private:
   static constexpr std::uint64_t kKeyboard = 1000;
+  static constexpr std::uint64_t kAllButtons = 1 | 2 | 8 | 16 | 64 | 128 | 256 | 512;
   static constexpr int kLeftX = 0;
   static constexpr int kLeftTrigger = 4;
   static constexpr int kRightTrigger = 5;
   static constexpr double kSteerRate = 5.0;   // full lock in 0.2 s
   static constexpr double kCentreRate = 8.0;  // back to centre faster
   static int buttonOf(Key key) {
-    // ControllerManager.ControllerButtons: A B X Y L1 R1 L2 R2 DPAD_LEFT DPAD_RIGHT DPAD_UP DPAD_DOWN
-    // SELECT START
+    // ControllerManager.ControllerButtons: A B X Y L1 R1 L2 R2 DPAD_LEFT DPAD_RIGHT DPAD_UP
+    // DPAD_DOWN SELECT START
     switch (key) {
-      case Key::Enter: return 0;
-      case Key::Backspace: return 1;
-      case Key::Space: return 2;
-      case Key::Tab: return 3;
-      case Key::Q: return 4;
-      case Key::E: return 5;
-      case Key::Left: return 8;
-      case Key::Right: return 9;
-      case Key::Up: return 10;
-      case Key::Down: return 11;
-      case Key::P: return 13;
-      default: return -1;
+      case Key::Enter:
+        return 0;
+      case Key::Backspace:
+        return 1;
+      case Key::Space:
+        return 2;
+      case Key::Tab:
+        return 3;
+      case Key::Q:
+        return 4;
+      case Key::E:
+        return 5;
+      case Key::Left:
+        return 8;
+      case Key::Right:
+        return 9;
+      case Key::Up:
+        return 10;
+      case Key::Down:
+        return 11;
+      case Key::P:
+        return 13;
+      default:
+        return -1;
     }
   }
   void axis(int which, float value) {
     auto& sent = sent_.at(static_cast<std::size_t>(which));
     if (std::abs(sent - value) < kSame) return;
     sent = value;
-    session_.controllers("SetJoystickValueJNI", {kKeyboard, static_cast<std::uint64_t>(which)}, {value});
+    session_.controllers("SetJoystickValueJNI", {kKeyboard, static_cast<std::uint64_t>(which)},
+                         {value});
   }
   static constexpr float kSame = 1e-3F;
   rr3::app::Session& session_;
@@ -390,7 +419,8 @@ class Control {
     std::error_code error;
     std::vector<std::filesystem::path> files;
     for (const auto& entry : std::filesystem::directory_iterator(folder_, error)) {
-      if (entry.is_regular_file() && entry.path().extension() == ".cmd") files.push_back(entry.path());
+      if (entry.is_regular_file() && entry.path().extension() == ".cmd")
+        files.push_back(entry.path());
     }
     std::sort(files.begin(), files.end());
     for (const auto& file : files) {
@@ -440,12 +470,14 @@ class Control {
   int frames_ = 0;
 };
 
-// The frame cap: RR3_FPS_CAP frames a second (30, 60, 120, 144; empty or 0: no cap), a fixed cadence
-// held by sleeping, then spinning the last millisecond; RR3_VSYNC=1 waits for the screen instead
+// The frame cap: RR3_FPS_CAP frames a second (30, 60, 120, 144; empty or 0: no cap), a fixed
+// cadence held by sleeping, then spinning the last millisecond; RR3_VSYNC=1 waits for the screen
+// instead
 class Pacing {
  public:
   Pacing() {
-    auto cap = rr3::platform::current()->aid("RR3_FPS");  // the launcher's name; RR3_FPS_CAP as well
+    auto cap =
+        rr3::platform::current()->aid("RR3_FPS");  // the launcher's name; RR3_FPS_CAP as well
     if (cap.empty()) cap = rr3::platform::current()->aid("RR3_FPS_CAP");
     int fps = 0;
     std::from_chars(cap.data(), cap.data() + cap.size(), fps);
@@ -474,8 +506,9 @@ std::unique_ptr<rr3::diagnostics::SessionLog> sessionLog() {
   std::size_t keep = 20;
   if (!kept.empty()) std::from_chars(kept.data(), kept.data() + kept.size(), keep);
   auto level = rr3::platform::current()->aid("RR3_LOG_LEVEL");
-  auto log = std::make_unique<rr3::diagnostics::SessionLog>(rr3::platform::current()->folders().logs,
-                                                            std::max<std::size_t>(keep, 1), level.empty() ? "INFO" : level);
+  auto log = std::make_unique<rr3::diagnostics::SessionLog>(
+      rr3::platform::current()->folders().logs, std::max<std::size_t>(keep, 1),
+      level.empty() ? "INFO" : level);
   log->capture();
   std::cout << "session log: " << log->folder().string() << "\n";
   return log;
@@ -493,16 +526,15 @@ std::vector<std::string> playArguments;
 
 void play(const std::filesystem::path& folder, bool trace) {
   auto log = sessionLog();
-  rr3::diagnostics::Telemetry records(log->folder(), rr3::platform::current()->folders().logs.parent_path() / "live.json",
-                                      playArguments, rr3::platform::current()->aid("RR3_PROFILE"));
+  rr3::diagnostics::Telemetry records(
+      log->folder(), rr3::platform::current()->folders().logs.parent_path() / "live.json",
+      playArguments, rr3::platform::current()->aid("RR3_PROFILE"));
   telemetry = &records;
   rr3::app::Session session(folder, trace);
+  mustBeReady(session);
   std::string why;
-  if (!session.ready(why)) {
-    std::cout << why;
-    end(false);
-  }
-  auto window = rr3::platform::openWindow("Real Racing 3", windowOptions.width, windowOptions.height, why);
+  auto window =
+      rr3::platform::openWindow("Real Racing 3", windowOptions.width, windowOptions.height, why);
   if (!window) {
     std::cout << "no window: " << why << "\n";
     end(false);
@@ -523,8 +555,8 @@ void play(const std::filesystem::path& folder, bool trace) {
     auto stopped = session.activity(name, std::move(ints), floats);
     if (!stopped.empty()) {
       std::cout << "MainActivity." << name << " stopped: " << stopped << "\n";
-      std::cout << "crash report: " << session.crashReport("MainActivity." + name + ": " + stopped).string()
-                << "\n";
+      std::cout << "crash report: "
+                << session.crashReport("MainActivity." + name + ": " + stopped).string() << "\n";
       end(false);
     }
   };
@@ -536,24 +568,35 @@ void play(const std::filesystem::path& folder, bool trace) {
     session.uploadSave();
     end(true);
   };
-  // what was typed into the game's text field goes back to it
-  auto sendText = [&step, &session](const rr3::engine::jni::TextFieldChange& change) {
-    step(change.done ? "onKeyboardInputDone" : "onKeyboardInputUpdate",
-         {session.javaString(change.text), static_cast<std::uint64_t>(change.field)});
+  // an edit of the game's open text field; the field's new text goes back to the game
+  auto editText = [&step, &session](rr3::engine::jni::TextEdit edit, const std::string& text) {
+    if (auto change = rr3::engine::jni::editTextField(edit, text)) {
+      step(change->done ? "onKeyboardInputDone" : "onKeyboardInputUpdate",
+           {session.javaString(change->text), static_cast<std::uint64_t>(change->field)});
+    }
+  };
+  // Android's back key
+  auto back = [&step](bool down) { step(down ? "onKeyPressed" : "onKeyReleased", {kAndroidBack}); };
+  auto viewChanged = [&step, &session] {
+    auto [w, h] = session.gameSize();
+    step("onViewChangedJNI",
+         {static_cast<std::uint64_t>(w), static_cast<std::uint64_t>(h), kLandscape, kRotation90});
+  };
+  // a touch at window pixels, in the game's (the render scale)
+  auto touch = [&step, &session, &window](const std::string& name, std::vector<std::uint64_t> ints,
+                                          float x, float y) {
+    auto [w, h] = session.gameSize();
+    step(name, std::move(ints),
+         {x * static_cast<float>(w) / static_cast<float>(std::max(1, window->width())),
+          y * static_cast<float>(h) / static_cast<float>(std::max(1, window->height()))});
   };
   step("onViewCreatedJNI");
-  auto [gameW, gameH] = session.gameSize();
-  step("onViewChangedJNI", {static_cast<std::uint64_t>(gameW), static_cast<std::uint64_t>(gameH), kLandscape, kRotation90});
-  // window pixels to the game's (the render scale)
-  auto toGame = [&session, &window](float x, float y) {
-    auto [w, h] = session.gameSize();
-    return std::pair{x * static_cast<float>(w) / static_cast<float>(std::max(1, window->width())),
-                     y * static_cast<float>(h) / static_cast<float>(std::max(1, window->height()))};
-  };
+  viewChanged();
   step("onWindowFocusChangedJNI", {1});
   std::cout << "playing\n";
   Shots shots(*window);
-  FrameRate rate(log.get(), rr3::platform::current()->aid("RR3_TITLE_FPS") == "0" ? nullptr : window.get());
+  FrameRate rate(log.get(),
+                 rr3::platform::current()->aid("RR3_TITLE_FPS") == "0" ? nullptr : window.get());
   Pacing pacing;
   window->vsync(rr3::platform::current()->aid("RR3_VSYNC") == "1");
   Taps taps;
@@ -571,19 +614,18 @@ void play(const std::filesystem::path& folder, bool trace) {
           close();
           break;
         case Kind::Press:
-          step("onTouchBeginJNI", {0}, {toGame(event.x, event.y).first, toGame(event.x, event.y).second});
+          touch("onTouchBeginJNI", {0}, event.x, event.y);
           break;
         case Kind::Move:
-          step("onTouchMoveJNI", {0}, {toGame(event.x, event.y).first, toGame(event.x, event.y).second});
+          touch("onTouchMoveJNI", {0}, event.x, event.y);
           break;
         case Kind::Release:
-          step("onTouchEndJNI", {0, 1}, {toGame(event.x, event.y).first, toGame(event.x, event.y).second});
+          touch("onTouchEndJNI", {0, 1}, event.x, event.y);
           break;
         case Kind::Resize:
           session.screen(event.width, event.height);
           rr3::engine::flushTextMeasures();  // text sizes measured for the old size
-          step("onViewChangedJNI", {static_cast<std::uint64_t>(session.gameSize().first),
-                                    static_cast<std::uint64_t>(session.gameSize().second), kLandscape, kRotation90});
+          viewChanged();
           break;
         case Kind::PadAdded:
           controls.padAdded(event.pad, event.text);
@@ -598,9 +640,7 @@ void play(const std::filesystem::path& folder, bool trace) {
           controls.padAxis(event.pad, event.axis, event.value);
           break;
         case Kind::Text:
-          if (auto change = rr3::engine::jni::editTextField(rr3::engine::jni::TextEdit::Type, event.text)) {
-            sendText(*change);
-          }
+          editText(rr3::engine::jni::TextEdit::Type, event.text);
           break;
         case Kind::Key:
           if (event.down && rr3::engine::jni::textFieldOpen()) {
@@ -610,28 +650,21 @@ void play(const std::filesystem::path& folder, bool trace) {
                         : event.key == Key::Enter   ? std::optional(TextEdit::Done)
                         : event.key == Key::Escape  ? std::optional(TextEdit::Cancel)
                                                     : std::nullopt;
-            if (edit) {
-              if (auto change = rr3::engine::jni::editTextField(*edit)) sendText(*change);
-            }
+            if (edit) editText(*edit, {});
             break;  // keys typed into a field never reach the controls
           }
           if (rr3::engine::jni::textFieldOpen()) break;
           if (event.key == rr3::platform::Key::F11) {
             if (event.down) window->setFullscreen(!window->fullscreen());
           } else if (event.key == rr3::platform::Key::Escape) {
-            step(event.down ? "onKeyPressed" : "onKeyReleased", {kAndroidBack});
+            back(event.down);
           } else {
             controls.key(event.key, event.down);
           }
           break;
       }
     }
-    control.frame(
-        taps, shots, controls,
-        [&step](bool down) { step(down ? "onKeyPressed" : "onKeyReleased", {kAndroidBack}); },
-        [&sendText](rr3::engine::jni::TextEdit edit, const std::string& text) {
-          if (auto change = rr3::engine::jni::editTextField(edit, text)) sendText(*change);
-        });
+    control.frame(taps, shots, controls, back, editText);
     if (std::chrono::steady_clock::now() - lastUpload > kUploadEvery) {
       lastUpload = std::chrono::steady_clock::now();
       if (session.uploadSave() == rr3::saves::SaveSync::Upload::Stale) {
@@ -648,13 +681,15 @@ void play(const std::filesystem::path& folder, bool trace) {
     }
     for (auto [phase, x, y] : taps.due()) {
       if (phase == 0) {
-        step("onTouchBeginJNI", {0}, {toGame(x, y).first, toGame(x, y).second});
+        touch("onTouchBeginJNI", {0}, x, y);
       } else {
-        step("onTouchEndJNI", {0, 1}, {toGame(x, y).first, toGame(x, y).second});
+        touch("onTouchEndJNI", {0, 1}, x, y);
       }
     }
     using Clock = std::chrono::steady_clock;
-    auto seconds = [](Clock::time_point from) { return std::chrono::duration<double>(Clock::now() - from).count(); };
+    auto seconds = [](Clock::time_point from) {
+      return std::chrono::duration<double>(Clock::now() - from).count();
+    };
     auto frameStart = Clock::now();
     auto t = frameStart;
     session.frameQueue();
