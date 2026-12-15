@@ -14,12 +14,9 @@ jobs:
       - name: The tag is the project's version
         run: |
           version=$(sed -n 's/^project(rr3-client VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-          release=${GITHUB_REF_NAME#v}
-          case "$release" in
-            "$version" | "$version"-*) ;;
-            *) echo "tag $GITHUB_REF_NAME, CMakeLists.txt says $version"; exit 1 ;;
-          esac
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          pre=$(sed -n 's/^set(RR3_PRERELEASE "\(.*\)")/\1/p' CMakeLists.txt)
+          release=$version${pre:+-$pre}
+          [ "$GITHUB_REF_NAME" = "v$release" ] || { echo "tag $GITHUB_REF_NAME, CMakeLists.txt says $release"; exit 1; }
           echo "RELEASE=$release" >> "$GITHUB_ENV"
       - name: Install the build tools
         run: |
@@ -39,7 +36,7 @@ jobs:
       - name: Package
         run: cd out/linux && cpack
       - name: The .deb holds no game file
-        run: sh packaging/check-package.sh out/linux "out/linux/rr3-client-$VERSION-linux-x86_64.deb"
+        run: sh packaging/check-package.sh out/linux "out/linux/rr3-client-$RELEASE-linux-x86_64.deb"
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,4 +46,4 @@ jobs:
           prerelease=
           case "$RELEASE" in *-*) prerelease=--prerelease ;; esac
           gh release create "$GITHUB_REF_NAME" --title "RR3-client $RELEASE" --notes-file notes.md $prerelease \
-            "out/linux/rr3-client-$VERSION-linux-x86_64.deb" "out/linux/rr3-client-$VERSION-linux-x86_64.tar.gz"
+            "out/linux/rr3-client-$RELEASE-linux-x86_64.deb" "out/linux/rr3-client-$RELEASE-linux-x86_64.tar.gz"
