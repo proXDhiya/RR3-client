@@ -1,6 +1,6 @@
 #!/bin/sh
 # Open source repository and releases:
-#   Files: CONTRIBUTING, SECURITY and CHANGELOG exist (the LICENSE is the owner's choice, see TASKS.md),
+#   Files: CONTRIBUTING, SECURITY and CHANGELOG exist (the LICENSE is the owner's choice),
 #          the menu entry and metainfo are packaged
 #   Builds: CI builds and tests, a pushed tag builds, checks the .deb for game files and releases it
 set -u

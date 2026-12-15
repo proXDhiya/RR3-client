@@ -1,6 +1,6 @@
 ---
 name: domain-driven-design
-description: Check and guide the model of RR3-client, its profiles, saves, game data and server words, and keep the game's language in code, tests and TASKS.md. Use when a task adds or changes profiles, saves, the overlay or what the client keeps, and on every finished task.
+description: Check and guide the model of RR3-client, its profiles, saves, game data and server words, and keep the game's language in code and tests. Use when a task adds or changes profiles, saves, the overlay or what the client keeps, and on every finished task.
 ---
 
 # Domain-driven design
@@ -22,7 +22,7 @@ description: Check and guide the model of RR3-client, its profiles, saves, game 
   second career of the same profile.
 - A save carries the revision it is based on. An upload refused as stale is followed by a download.
 - Words are the game's and the server's words: driver, career, event, round, series, profile, save,
-  revision. The same word means the same thing in code, tests and `TASKS.md`.
+  revision. The same word means the same thing in code and tests.
 - Value objects (`ApkVersion`, `ServerAddress`, `SaveRevision`) are immutable and check themselves
   when built.
 - The `bridge` translates the server's protocol and nothing else.

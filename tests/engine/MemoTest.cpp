@@ -1,4 +1,4 @@
-// Task 18, the menus' text measurements kept per font and text.
+// The menus' text measurements kept per font and text.
 #include <gtest/gtest.h>
 
 #include "engine/runtime/Memo.h"

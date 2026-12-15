@@ -1,4 +1,4 @@
-// Task 3, engine: the game's Android paths on the host, and nothing outside the client's folders.
+// The game's Android paths on the host, and nothing outside the client's folders.
 #include <gtest/gtest.h>
 
 #include <fstream>

@@ -1,4 +1,4 @@
-// Task 3: what the client prepares before the game starts.
+// What the client prepares before the game starts.
 #include <gtest/gtest.h>
 
 #include <fstream>

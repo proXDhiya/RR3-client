@@ -1,4 +1,4 @@
-// Task 3, engine: loading an ARM64 library and running its code on the host.
+// Loading an ARM64 library and running its code on the host.
 #include <gtest/gtest.h>
 
 #include <cstring>

@@ -1,7 +1,7 @@
 # RR3-client
 
 The client of the Real Racing 3 restoration. Players install it, sign in to an RR3-server and play.
-[TASKS.md](TASKS.md) lists the work and its status. [CONTRIBUTING.md](CONTRIBUTING.md) says how to
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to
 send a change, [SECURITY.md](SECURITY.md) how to report a vulnerability and [CHANGELOG.md](CHANGELOG.md)
 what each release holds.
 

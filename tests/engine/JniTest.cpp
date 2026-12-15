@@ -1,4 +1,4 @@
-// Task 3, engine: the Java side the game's libraries talk to through JNI.
+// The Java side the game's libraries talk to through JNI.
 #include <gtest/gtest.h>
 
 #include <array>

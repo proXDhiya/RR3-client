@@ -4,7 +4,6 @@ Thank you for helping. This file says how a change gets in.
 
 ## Before you start
 
-- `TASKS.md` is the one list of work. A change belongs to a task there. A new need becomes a new task.
 - The rules are in `.claude/rules/`, one file per topic. Read the ones your change touches.
 - The client is only the game and its launcher. Server code belongs in RR3-server.
 - Never add a file of the game (APK, game data, libraries of the game) or a secret to the repository.
@@ -19,7 +18,7 @@ cmake --build --preset linux  # build
 ctest --preset linux          # run every test
 ```
 
-Every test passes before a change is sent. Every scenario of a task has at least one test.
+Every test passes before a change is sent. Every new behaviour has at least one test.
 
 ## Code
 

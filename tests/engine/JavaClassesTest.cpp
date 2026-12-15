@@ -1,4 +1,4 @@
-// Task 3: the Java classes the SDKs inside the game use: collections, the UI queue, Nimble's
+// The Java classes the SDKs inside the game use: collections, the UI queue, Nimble's
 // offline startup and Glu's platform answers.
 #include <gtest/gtest.h>
 

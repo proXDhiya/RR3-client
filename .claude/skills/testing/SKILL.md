@@ -1,14 +1,14 @@
 ---
 name: testing
-description: Write and run the tests of RR3-client so every Gherkin scenario of TASKS.md is proven. Use while building any task, and as the first check of every finished task.
+description: Write and run the tests of RR3-client so every behaviour is proven. Use while building any change, and as the first check of every finished change.
 ---
 
 # Testing
 
 ## Rules
 
-- Every scenario of the task in `TASKS.md` has at least one test named after the scenario. A
-  scenario without a test means the task is not done.
+- Every behaviour of the change has at least one test named after it. A behaviour without a
+  test means the change is not done.
 - Tests never need the real game data or a real server unless they are marked as game tests. They
   use small fixtures and a fake server.
 - No test touches a real profile or save. Tests run in a temporary profile folder.

@@ -1,4 +1,4 @@
-// Task 2, game data: the scenarios "Game data in place" and "Missing files".
+// Game data: in place, and missing files.
 #include <gtest/gtest.h>
 
 #include "gamefiles/TestApk.h"

@@ -1,4 +1,4 @@
-// Task 3, engine: the game's OpenGL ES calls reach the host's driver with their arguments.
+// The game's OpenGL ES calls reach the host's driver with their arguments.
 #include <gtest/gtest.h>
 
 #include <bit>

@@ -12,14 +12,14 @@ Read the ones your task touches, every time.
 | [workflow.md](.claude/rules/workflow.md) | Commits, merge requests, the README |
 | [platforms.md](.claude/rules/platforms.md) | Anything that touches the operating system: files, folders, processes, window, audio, JIT memory, packaging |
 | [build.md](.claude/rules/build.md) | Building the client natively on each system, its dependencies, where a test runs |
-| [tasks.md](.claude/rules/tasks.md) | `TASKS.md`, starting or finishing a task, the checks of a task |
+| [tasks.md](.claude/rules/tasks.md) | Starting or finishing a change, the checks of a change |
 
 When a change adds a new area, its rule file is added in the same change and listed here. A rule
 not reachable from this table is a rule nobody reads.
 
 ## Skills
 
-Each finished task runs them in the order of [tasks.md](.claude/rules/tasks.md).
+Each finished change runs them in the order of [tasks.md](.claude/rules/tasks.md).
 
 | Skill | Checks |
 |---|---|
@@ -39,5 +39,4 @@ Each finished task runs them in the order of [tasks.md](.claude/rules/tasks.md).
 | `.claude/rules/` | the rules, one file per topic |
 | `.claude/skills/` | the checks every task passes |
 | `.claude/settings.json` | what Claude may run without asking, what it must ask for, what it never runs |
-| `TASKS.md` | every task as a Gherkin feature with its status |
 | `README.md` | what the repository is, for someone opening it the first time |

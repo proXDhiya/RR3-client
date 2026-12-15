@@ -1,4 +1,4 @@
-// Task 3, engine: the runtime's families, each called as the game calls them.
+// The runtime's families, each called as the game calls them.
 #include <gtest/gtest.h>
 
 #include <array>

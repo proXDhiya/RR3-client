@@ -111,7 +111,7 @@ Session::Session(const std::filesystem::path& gameFolder, bool trace)
                                  }};
   engine::jni::installGlu(*java_, services);
   engine::jni::installNimble(*java_, services);
-  // offline play: the game's online services answered on this PC (the server bridge, task 4, puts a
+  // offline play: the game's online services answered on this PC (the server bridge puts a
   // chosen RR3-server in front of it)
   offline_ = std::make_shared<offline::OfflineServer>(
       profile_ / "achievements.json", [] {
