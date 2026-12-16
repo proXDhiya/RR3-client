@@ -389,7 +389,7 @@ install(TARGETS rr3-client RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT
 if(TARGET rr3-launcher)
   install(TARGETS rr3-launcher RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT client)
   install(FILES packaging/rr3-launcher.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT client)
-  install(FILES packaging/rr3-launcher.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+  install(FILES packaging/rr3-launcher.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
           COMPONENT client)
   install(FILES packaging/rr3-launcher.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo COMPONENT client)
 endif()
@@ -397,9 +397,23 @@ endif()
 set(CPACK_INSTALL_CMAKE_PROJECTS "${CMAKE_BINARY_DIR};rr3-client;client;/")
 set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 set(CPACK_PACKAGE_NAME rr3-client)
-set(CPACK_PACKAGE_VENDOR "RR3 restoration")
+set(CPACK_PACKAGE_VENDOR "Dhiya Kellouche")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Client of the Real Racing 3 restoration: plays the player's own copy of the game")
-set(CPACK_PACKAGE_CONTACT "rr3-client")
+set(CPACK_PACKAGE_DESCRIPTION
+  "RR3-client runs the player's own copy of Real Racing 3 (Android, ARM64) natively on Linux x86-64. \
+It plays offline, or online on an RR3-server with browser sign-in and cloud saves. \
+The package holds no file of the game: each player brings their own legally obtained copy. \
+It needs a GPU with OpenGL ES 3, about 8 GB of disk for the game data, and an internet connection \
+only for online play. An independent community project, not affiliated with Electronic Arts.")
+set(CPACK_PACKAGE_CONTACT "Dhiya Kellouche <admin@dhiya.me>")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Dhiya Kellouche <admin@dhiya.me>")
+set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/proXDhiya/RR3-client")
+# the package version: 0.1.0~alpha.1 sorts before 0.1.0, so the final release upgrades a pre-release
+if(RR3_PRERELEASE)
+  set(CPACK_DEBIAN_PACKAGE_VERSION "${PROJECT_VERSION}~${RR3_PRERELEASE}")
+else()
+  set(CPACK_DEBIAN_PACKAGE_VERSION "${PROJECT_VERSION}")
+endif()
 set(CPACK_PACKAGE_FILE_NAME "rr3-client-${RR3_RELEASE}-linux-x86_64")
 set(CPACK_GENERATOR "DEB;TGZ")
 set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE amd64)

@@ -4,15 +4,32 @@
   <metadata_license>CC0-1.0</metadata_license>
   <name>RR3 Client</name>
   <summary>Play your own copy of Real Racing 3 offline or on a restoration server</summary>
+  <developer id="io.github.proxdhiya">
+    <name>Dhiya Kellouche</name>
+  </developer>
   <description>
     <p>
       The client of the Real Racing 3 restoration. It runs the player's own copy of the game in a desktop
       window, keeps careers that play offline or on an RR3-server, and signs in through the browser.
     </p>
     <p>
-      The package holds no file of the game: each player brings their own copy.
+      The package holds no file of the game: each player brings their own legally obtained copy.
+    </p>
+    <p>What it needs:</p>
+    <ul>
+      <li>Your own copy of Real Racing 3 (the APK and its game data, about 8 GB on disk)</li>
+      <li>A GPU with OpenGL ES 3</li>
+      <li>A keyboard, mouse or gamepad</li>
+      <li>An internet connection only for online play and cloud saves</li>
+    </ul>
+    <p>
+      An independent community project for preservation, not affiliated with or endorsed by Electronic Arts.
     </p>
   </description>
+  <url type="homepage">https://github.com/proXDhiya/RR3-client</url>
+  <url type="bugtracker">https://github.com/proXDhiya/RR3-client/issues</url>
+  <url type="vcs-browser">https://github.com/proXDhiya/RR3-client</url>
+  <url type="contribute">https://github.com/proXDhiya/RR3-client/blob/main/CONTRIBUTING.md</url>
   <launchable type="desktop-id">rr3-launcher.desktop</launchable>
   <provides>
     <binary>rr3-launcher</binary>
@@ -21,8 +38,19 @@
   <categories>
     <category>Game</category>
   </categories>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>gamepad</control>
+    <internet>always</internet>
+  </supports>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.1.0" date="2026-12-05"/>
+    <release version="0.1.0~alpha.1" date="2026-12-15" type="development">
+      <url type="details">https://github.com/proXDhiya/RR3-client/releases/tag/v0.1.0-alpha.1</url>
+    </release>
   </releases>
 </component>

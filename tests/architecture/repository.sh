@@ -15,7 +15,8 @@ version=$(sed -n 's/^project(rr3-client VERSION \([0-9.]*\).*/\1/p' CMakeLists.t
 pre=$(sed -n 's/^set(RR3_PRERELEASE "\(.*\)")/\1/p' CMakeLists.txt)
 release=$version${pre:+-$pre}
 grep -qF "## [$release]" CHANGELOG.md || fail "CHANGELOG.md has no section for $release"
-grep -q "<release version=\"$version\"" packaging/rr3-launcher.metainfo.xml || fail "the metainfo has no release $version"
+package=$version${pre:+~$pre}
+grep -q "<release version=\"$package\"" packaging/rr3-launcher.metainfo.xml || fail "the metainfo has no release $package"
 grep -q 'metainfo' CMakeLists.txt || fail "the metainfo is not installed"
 
 ci=.github/workflows/ci.yml
