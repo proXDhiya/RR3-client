@@ -31,6 +31,15 @@ Each finished change runs them in the order of [tasks.md](.claude/rules/tasks.md
 | `security` | tokens, input, secrets, vulnerabilities |
 | `run-and-test` | the task working on the running client |
 
+C++ skills, used while working on the code:
+
+| Skill | Use it to |
+|---|---|
+| `cpp-implement-review` | implement a change tests first, then review a diff like a senior C++ reviewer |
+| `cpp-engineering` | write, refactor and clean C++20 code, clang-tidy, sanitizers |
+| `cpp-architecture` | design modules, interfaces, headers and ownership across modules |
+| `cpp-security` | hunt memory safety bugs, untrusted input, JIT memory, build hardening |
+
 ## Layout
 
 | Path | What |

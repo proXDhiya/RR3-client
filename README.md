@@ -28,6 +28,17 @@ Linux today. Windows and macOS are planned.
 
 The launcher's Help page covers careers, online play, backups, settings and troubleshooting.
 
+## Installing a release
+
+Each [release](https://github.com/proXDhiya/RR3-client/releases) has a `.deb`, a `.tar.gz` and
+their `SHA256SUMS`. Check the download, then install it:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS                 # the file is the one CI published
+gh attestation verify rr3-client-*.deb --repo proXDhiya/RR3-client  # CI built it from this repository
+sudo apt install ./rr3-client-*.deb                           # install it
+```
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues as described in

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The package shows its publisher, homepage, bug tracker, requirements and a full description.
+- Each release has `SHA256SUMS` and a GitHub attestation that CI built it from this repository.
+
+### Fixed
+
+- The package version carries the pre-release label (`0.1.0~alpha.1`), not only `0.1.0`.
+
+### Security
+
+- The client and launcher are built hardened: stack protector, `_FORTIFY_SOURCE=3`, PIE and full
+  RELRO.
+
 ## [0.1.0-alpha.1] - 2026-12-15
 
 First public alpha.

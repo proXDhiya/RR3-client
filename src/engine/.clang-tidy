@@ -1,0 +1,8 @@
+InheritParentConfig: true
+# the engine is the guest memory boundary: it reads and writes the game's ARM64 memory by address,
+# and its C library takes the game's variadic calls
+Checks: >
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -cppcoreguidelines-pro-type-reinterpret-cast,
+  -cppcoreguidelines-pro-type-vararg,
+  -cppcoreguidelines-pro-bounds-array-to-pointer-decay
