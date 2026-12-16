@@ -11,6 +11,10 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# every executable is position independent (PIE), so the system can randomize where it loads
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+include(CheckPIESupported)
+check_pie_supported()
 
 include(FetchContent)
 
@@ -103,6 +107,13 @@ endif()
 
 # the client's own code: every warning is an error (the fetched libraries keep their own flags)
 set(RR3_WARNINGS -Wall -Wextra -Wpedantic -Werror)
+# hardening of the client's own code: stack protection, checked libc calls in optimized builds,
+# bounds checks of the standard library in debug builds
+set(RR3_HARDENING -fstack-protector-strong -fstack-clash-protection
+  "$<$<NOT:$<CONFIG:Debug>>:-U_FORTIFY_SOURCE;-D_FORTIFY_SOURCE=3>"
+  "$<$<CONFIG:Debug>:-D_GLIBCXX_ASSERTIONS>")
+# hardening of the executables: relocations read only once loaded
+set(RR3_LINK_HARDENING -Wl,-z,relro,-z,now)
 
 # platform: everything that depends on the operating system, one implementation per system
 add_library(rr3-platform STATIC
@@ -113,7 +124,7 @@ add_library(rr3-platform STATIC
   src/platform/linux/LinuxSecrets.cpp
   src/platform/linux/FileSecrets.cpp
   src/platform/linux/LinuxProcess.cpp)
-target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS})
+target_compile_options(rr3-platform PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
 target_link_libraries(rr3-platform PRIVATE Boost::boost OpenSSL::SSL OpenSSL::Crypto nlohmann_json::nlohmann_json)
 target_include_directories(rr3-platform PUBLIC src)
 # the desktop's keyring for sign-in tokens (BUILDING.md): without libsecret a file only the player can read
@@ -156,7 +167,7 @@ add_library(rr3-gamefiles STATIC
   src/gamefiles/infrastructure/GameCipher.cpp
   src/gamefiles/infrastructure/EventOverlay.cpp
   src/gamefiles/infrastructure/Tweaks.cpp)
-target_compile_options(rr3-gamefiles PRIVATE ${RR3_WARNINGS})
+target_compile_options(rr3-gamefiles PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
 target_include_directories(rr3-gamefiles PUBLIC src)
 target_link_libraries(rr3-gamefiles PRIVATE ZLIB::ZLIB nlohmann_json::nlohmann_json)
 
@@ -202,38 +213,38 @@ add_library(rr3-engine STATIC
   src/engine/application/LoadGame.cpp
   src/engine/application/StartGame.cpp
   src/engine/text/Font.cpp)
-target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS})
+target_compile_options(rr3-engine PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
 target_include_directories(rr3-engine PUBLIC src)
 target_link_libraries(rr3-engine PUBLIC rr3-platform PRIVATE dynarmic atomic nlohmann_json::nlohmann_json rr3-harfbuzz freetype rr3-stb)
 
 # offline: the game's online services answered on the player's PC (play with no server)
 add_library(rr3-offline STATIC src/offline/Envelope.cpp src/offline/OfflineServer.cpp)
-target_compile_options(rr3-offline PRIVATE ${RR3_WARNINGS})
+target_compile_options(rr3-offline PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
 target_include_directories(rr3-offline PUBLIC src)
 target_link_libraries(rr3-offline PUBLIC ZLIB::ZLIB PRIVATE nlohmann_json::nlohmann_json)
 
 # saves: a profile's progress kept in step with the server
 add_library(rr3-saves STATIC src/saves/domain/SaveSet.cpp src/saves/application/SaveSync.cpp)
-target_compile_options(rr3-saves PRIVATE ${RR3_WARNINGS})
+target_compile_options(rr3-saves PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
 target_include_directories(rr3-saves PUBLIC src)
 target_link_libraries(rr3-saves PUBLIC rr3-platform ZLIB::ZLIB PRIVATE nlohmann_json::nlohmann_json)
 
 # diagnostics: a session folder for every game start
 add_library(rr3-diagnostics STATIC src/diagnostics/SessionLog.cpp src/diagnostics/Telemetry.cpp)
-target_compile_options(rr3-diagnostics PRIVATE ${RR3_WARNINGS})
+target_compile_options(rr3-diagnostics PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
 target_include_directories(rr3-diagnostics PUBLIC src)
 target_link_libraries(rr3-diagnostics PUBLIC rr3-platform PRIVATE nlohmann_json::nlohmann_json)
 
 # bridge: the game's online calls to the chosen RR3-server
 add_library(rr3-bridge STATIC src/bridge/ServerBridge.cpp src/bridge/TokenSource.cpp src/bridge/Jwt.cpp)
-target_compile_options(rr3-bridge PRIVATE ${RR3_WARNINGS})
+target_compile_options(rr3-bridge PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
 target_include_directories(rr3-bridge PUBLIC src)
 target_link_libraries(rr3-bridge PUBLIC rr3-offline rr3-platform PRIVATE nlohmann_json::nlohmann_json)
 
 # launcher: the native desktop app (Qt Quick) that chooses a server, signs in and plays
 add_library(rr3-launcher-core STATIC src/launcher/domain/Profile.cpp src/launcher/application/Accounts.cpp
   src/launcher/application/Pkce.cpp src/launcher/infrastructure/ProfileStore.cpp)
-target_compile_options(rr3-launcher-core PRIVATE ${RR3_WARNINGS})
+target_compile_options(rr3-launcher-core PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
 target_include_directories(rr3-launcher-core PUBLIC src)
 target_link_libraries(rr3-launcher-core PUBLIC rr3-platform rr3-bridge PRIVATE OpenSSL::Crypto nlohmann_json::nlohmann_json)
 
@@ -295,7 +306,8 @@ if(Qt6Quick_FOUND AND Qt6QuickControls2_FOUND AND Qt6Widgets_FOUND AND Qt6Networ
     src/launcher/ui/docs/12-troubleshooting.md
     src/launcher/ui/docs/13-files-and-commands.md
     RESOURCE_PREFIX /)
-  target_compile_options(rr3-launcher PRIVATE ${RR3_WARNINGS})
+  target_compile_options(rr3-launcher PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
+  target_link_options(rr3-launcher PRIVATE ${RR3_LINK_HARDENING})
   target_compile_definitions(rr3-launcher PRIVATE RR3_VERSION="${RR3_RELEASE}")
   target_link_libraries(rr3-launcher PRIVATE rr3-launcher-core rr3-gamefiles rr3-saves rr3-platform Qt6::Quick Qt6::QuickControls2
     Qt6::Widgets Qt6::Network nlohmann_json::nlohmann_json)
@@ -304,7 +316,8 @@ else()
 endif()
 
 add_executable(rr3-client src/app/main.cpp src/app/Session.cpp)
-target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS})
+target_compile_options(rr3-client PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
+target_link_options(rr3-client PRIVATE ${RR3_LINK_HARDENING})
 target_compile_definitions(rr3-client PRIVATE RR3_VERSION="${RR3_RELEASE}")
 target_link_libraries(rr3-client PRIVATE rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge rr3-saves rr3-diagnostics nlohmann_json::nlohmann_json)
 
@@ -336,7 +349,8 @@ add_executable(rr3-client-tests
   tests/launcher/AccountsTest.cpp
   tests/platform/LoopbackTest.cpp
   tests/platform/SecretsTest.cpp)
-target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS})
+target_compile_options(rr3-client-tests PRIVATE ${RR3_WARNINGS} ${RR3_HARDENING})
+target_link_options(rr3-client-tests PRIVATE ${RR3_LINK_HARDENING})
 target_include_directories(rr3-client-tests PRIVATE src tests)
 target_link_libraries(rr3-client-tests PRIVATE
   rr3-gamefiles rr3-engine rr3-platform rr3-offline rr3-bridge rr3-saves rr3-diagnostics rr3-launcher-core ZLIB::ZLIB GTest::gtest_main nlohmann_json::nlohmann_json)

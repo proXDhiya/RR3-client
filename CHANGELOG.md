@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The client and launcher are built hardened: stack protector, `_FORTIFY_SOURCE=3`, PIE and full
+  RELRO.
+
 ## [0.1.0-alpha.1] - 2026-12-15
 
 First public alpha.

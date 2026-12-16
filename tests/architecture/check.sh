@@ -3,6 +3,7 @@
 #   1. no operating system API outside src/platform (platforms rule)
 #   2. a domain includes only its own domain and the standard library
 #   3. an application never includes infrastructure, and no layer but app includes app
+#   4. a module includes only the modules it may depend on
 set -u
 root="${1:-.}"
 cd "$root" || exit 2
@@ -25,6 +26,31 @@ bad=$(grep -rn '#include ".*/infrastructure/' src --include='*.h' --include='*.c
 
 bad=$(grep -rn '#include "app/' src --include='*.h' --include='*.cpp' | grep -v '^src/app/')
 [ -z "$bad" ] || fail "a module includes the app: $bad"
+
+# 4. each module includes only itself and the modules it may depend on (the table of the
+#    architecture skill)
+allowed() {
+  case "$1" in
+    platform | gamefiles | offline) echo "" ;;
+    engine | diagnostics | saves) echo "platform" ;;
+    bridge) echo "platform offline" ;;
+    launcher) echo "platform bridge gamefiles saves" ;;
+    app) echo "platform bridge diagnostics engine gamefiles offline saves" ;;
+    *) echo "unknown" ;;
+  esac
+}
+for dir in src/*/; do
+  module=$(basename "$dir")
+  deps=$(allowed "$module")
+  [ "$deps" = "unknown" ] && { fail "src/$module is not in the module table"; continue; }
+  for used in $(grep -rhoE '#include "[a-z]+/' "$dir" | sed 's/#include "//;s/\///' | sort -u); do
+    [ "$used" = "$module" ] && continue
+    case " $deps " in
+      *" $used "*) ;;
+      *) fail "src/$module includes $used, which it may not depend on" ;;
+    esac
+  done
+done
 
 [ "$failed" -eq 0 ] && echo "architecture: pass"
 exit "$failed"
